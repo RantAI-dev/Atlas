@@ -103,7 +103,7 @@ jobs:
       - if: matrix.part == 'rust' || matrix.part == 'shared'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with: { workspaces: rust }
-      - if: matrix.part == 'web' || matrix.part == 'shared'
+      - if: matrix.part != 'repo'
         uses: oven-sh/setup-bun@v2
         with: { bun-version-file: web/package.json }
       - if: matrix.part != 'repo'

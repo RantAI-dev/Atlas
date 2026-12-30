@@ -8,7 +8,8 @@ const ORDER = ["contracts", "lib", "ui", "testing", "features", "app"];
 const FILES = ["index.tsx", "queries.ts"];
 const EXAMPLE = "Copy the one of src/example/notes.";
 type Finding = { line: number; rule: string; message: string };
-const src = join(import.meta.dir, "../src");
+// The test of this script gives another folder.
+const src = process.argv[2] ?? join(import.meta.dir, "../src");
 const problems: string[] = [];
 const functions = new Map<string, string[]>();
 const features = new Map<string, string[]>();
@@ -23,19 +24,91 @@ function place(path: string): [string, string, ...string[]] {
   return rest.length > 0 ? ["features", `example/${feature}`, ...rest] : ["app", feature];
 }
 
-/** The lines that use an effect hook, also under another name: `React.useEffect`, `useEffect as run`. */
-function effects(path: string, text: string): number[] {
-  const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const lines = new Set<number>();
-  const visit = (node: ts.Node) => {
-    const isPlainImport = ts.isImportSpecifier(node) && node.propertyName === undefined;
-    if (ts.isIdentifier(node) && /^use(Layout|Insertion)?Effect$/.test(node.text)) {
-      lines.add(file.getLineAndCharacterOfPosition(node.getStart()).line + 1);
+type Report = (node: ts.Node, rule: string, message: string) => void;
+
+const EFFECT = /^use(Layout|Insertion)?Effect$/;
+const NETWORK = /^(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon)$/;
+// Text and its order. What a reader can press, type in or read as a table comes from ui/.
+const PLAIN = "br code div em h2 h3 kbd li ol p pre section span strong ul".split(" ");
+
+/** Names, also in quotes, so that `React.useEffect` and `React["useEffect"]` are the same. */
+const nameOf = (node: ts.Node) =>
+  ts.isIdentifier(node) || ts.isStringLiteral(node) ? node.text : undefined;
+
+/** What no file outside contracts/ may do. */
+function judgeNetwork(node: ts.Node, report: Report) {
+  if (NETWORK.test(nameOf(node) ?? ""))
+    report(node, "fetch", "calls the network. Use read(api.GET(…)) in the feature's queries.ts.");
+}
+
+/** The client itself, by its name: a feature's queries.ts may have it, and nothing else of the feature. */
+function judgeApi(node: ts.Node, report: Report) {
+  const name = ts.isImportSpecifier(node) ? (node.propertyName ?? node.name).text : "";
+  if (
+    name === "api" ||
+    (ts.isNamespaceImport(node) && /client|api/.test(node.parent.parent.getText()))
+  )
+    report(
+      node,
+      "api-call",
+      "takes the API. Put the call in a hook in queries.ts and use the hook here.",
+    );
+}
+
+/** What a feature leaves to ui/, app.css and the hooks of queries.ts. */
+function judgeFeature(node: ts.Node, report: Report) {
+  if (EFFECT.test(nameOf(node) ?? "")) {
+    report(
+      node,
+      "effect",
+      "uses an effect (useEffect). Load data with usePages or useQuery in queries.ts, compute the rest while rendering, and act in the event handler.",
+    );
+  }
+  if (ts.isJsxOpeningLikeElement(node)) {
+    const tag = node.tagName.getText();
+    const isOwn = /^[a-z]/.test(tag);
+    const acts = node.attributes.properties.some((one) =>
+      /^on[A-Z]/.test(one.name?.getText() ?? ""),
+    );
+    if (isOwn && (acts || !PLAIN.includes(tag))) {
+      report(
+        node,
+        "bare-element",
+        `uses a bare <${tag}>${acts ? " that does something" : ""}. Use the part from ../../ui (Button, RowLink, Form, …), and add one there if it is missing.`,
+      );
     }
+  }
+  const isStyle = ts.isJsxAttribute(node) && node.name.getText() === "style";
+  const isBuilt =
+    ts.isJsxAttribute(node) &&
+    node.name.getText() === "className" &&
+    /\+|\$\{/.test(node.getText());
+  const isValue = ts.isStringLiteralLike(node) && /[\w)]-\[/.test(node.text);
+  if (isStyle || isBuilt || isValue) {
+    report(
+      node,
+      "own-look",
+      "gives a look of its own, or puts a class name together. Write whole class names with the values of src/app/app.css (text-body, bg-surface, gap-4), or use a part from ../../ui.",
+    );
+  }
+}
+
+/** Everything in a file that one of these rules is against. */
+function inspect(path: string, text: string, rules: ((node: ts.Node, report: Report) => void)[]) {
+  const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const found = new Map<string, Finding>();
+  const report: Report = (node, rule, message) => {
+    const line = file.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+    found.set(`${line} ${rule}`, { line, rule, message });
+  };
+  const visit = (node: ts.Node) => {
+    for (const rule of rules) rule(node, report);
+    // A plain import is not a use yet.
+    const isPlainImport = ts.isImportSpecifier(node) && node.propertyName === undefined;
     if (!isPlainImport) ts.forEachChild(node, visit);
   };
   visit(file);
-  return [...lines];
+  return [...found.values()];
 }
 
 /**
@@ -68,6 +141,10 @@ for (const path of [...new Glob("**/*.{ts,tsx}").scanSync(src)].sort()) {
   const [area, feature, ...rest] = place(path);
   const isTest = /\.test\.tsx?$/.test(path) || area === "testing";
   const say = (message: string) => problems.push(`src/${path}: ${message}`);
+  if (!ORDER.includes(area)) {
+    say(`is in a folder of its own. Put it in one of these: ${ORDER.join(", ")}.`);
+    continue;
+  }
   if (area === "features")
     features.set(feature, [...(features.get(feature) ?? []), rest.join("/")]);
 
@@ -94,45 +171,22 @@ for (const path of [...new Glob("**/*.{ts,tsx}").scanSync(src)].sort()) {
   }
 
   if (isTest) continue;
-  const found: Finding[] = [];
-  const find = (pattern: RegExp, rule: string, message: string) => {
-    for (const [index, line] of text.split("\n").entries()) {
-      if (pattern.test(line)) found.push({ line: index + 1, rule, message });
-    }
-  };
-  if (path !== "contracts/client.ts") {
-    find(/\bfetch\(/, "fetch", "calls fetch. Use read(api.GET(…)) in the feature's queries.ts.");
-  }
-  if (area === "features") {
-    if (rest.join("/") !== "queries.ts") {
-      find(
-        /\bapi\.[A-Z]+\(/,
-        "api-call",
-        "calls the API. Put the call in a hook in queries.ts and use the hook here.",
-      );
-    }
-    find(
-      /<(button|input|select|textarea|table)([\s>]|$)/,
-      "bare-element",
-      "uses a bare element. Use the part from ../../ui, and add one there if it is missing.",
-    );
-    find(
-      /[\w)]-\[|style=\{/,
-      "own-look",
-      "gives a size or colour of its own. Use the ones of src/app/app.css (text-body, bg-surface, gap-4), or a part from ../../ui.",
-    );
-    for (const line of effects(path, text)) {
-      const message =
-        "uses an effect (useEffect). Load data with usePages or useQuery in queries.ts, compute the rest while rendering, and act in the event handler.";
-      found.push({ line, rule: "effect", message });
-    }
-  }
-  judge(path, text, found);
+  const rules = area === "contracts" ? [] : [judgeNetwork];
+  if (area === "features") rules.push(judgeFeature);
+  if (area === "features" && rest.join("/") !== "queries.ts") rules.push(judgeApi);
+  judge(path, text, inspect(path, text, rules));
   for (const [, name = ""] of text.matchAll(/^(?:export )?(?:async )?function (\w+)/gm)) {
-    functions.set(name, [...(functions.get(name) ?? []), path]);
+    // The example is copied on purpose.
+    if (!path.startsWith("example/")) functions.set(name, [...(functions.get(name) ?? []), path]);
   }
 }
 
+for (const path of new Glob("**/*.{css,scss}").scanSync(src)) {
+  if (path !== "app/app.css")
+    problems.push(
+      `src/${path}: styles are only in app/app.css. Use its classes in the part itself.`,
+    );
+}
 for (const [name, paths] of functions) {
   if (paths.length > 1) {
     problems.push(
@@ -144,6 +198,14 @@ for (const [feature, files] of features) {
   const folder = feature.startsWith("example/") ? `src/${feature}` : `src/features/${feature}`;
   for (const file of FILES) {
     if (!files.includes(file)) problems.push(`${folder}/${file} is missing. ${EXAMPLE}`);
+  }
+  const [router, from] = feature.startsWith("example/")
+    ? ["example/router.tsx", feature.replace("example/", "./")]
+    : ["app/router.tsx", `../features/${feature}`];
+  if (!(await Bun.file(join(src, router)).text()).includes(`from "${from}"`)) {
+    problems.push(
+      `${folder} is in no menu and has no address. Add its nav and routes to src/${router}.`,
+    );
   }
   if (!files.some((file) => file.endsWith(".test.tsx"))) {
     problems.push(`${folder} has no .test.tsx. ${EXAMPLE}`);

@@ -8,6 +8,9 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 api="127.0.0.1:${API_PORT:-18080}"; mode="${1:-atlas}"
+if (exec 3<>"/dev/tcp/${api%:*}/${api#*:}") 2>/dev/null; then
+  echo "dev: something else already listens on $api. Choose another port with API_PORT." >&2; exit 1
+fi
 scripts/get-tools.sh
 ATLAS_ETCD_ENDPOINTS="$(scripts/dev-etcd.sh)"
 export ATLAS_ETCD_ENDPOINTS API_URL="http://$api"
@@ -25,6 +28,7 @@ case "$mode" in
     "$bin/examples/notes" "$api" "$key_file" & service=$!
     trap 'kill "$service" 2>/dev/null; rm -f "$key_file"' EXIT
     for _ in $(seq 100); do [ -s "$key_file" ] && break; sleep 0.1; done
+    [ -s "$key_file" ] || { echo "dev: the service did not start (its reason is above)." >&2; exit 1; }
     API_KEY="$(cat "$key_file")" ;;
   *) echo "usage: scripts/dev.sh [example]" >&2; exit 2 ;;
 esac

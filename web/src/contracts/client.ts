@@ -36,14 +36,20 @@ export async function read<Data>(request: Promise<Result<Data>>): Promise<Data> 
   throw toApiError(result.error);
 }
 
+/** Any body at all may arrive here: a proxy in between can answer in place of Atlas. */
 function toApiError(body: unknown): ApiError {
-  const error = (body as Partial<Schema<"ErrorBody">> | undefined)?.error;
-  if (error === undefined) {
+  const { code, message, requestId, errors } = partsOf(partsOf(body).error);
+  if (typeof code !== "string" || typeof message !== "string") {
     return new ApiError("unavailable", "Atlas is not available right now. Try again in a moment.");
   }
-  const fields = (error.errors ?? []).map(({ field, message }) => [
-    field.replace(/^\//, ""),
-    message,
-  ]);
-  return new ApiError(error.code, error.message, Object.fromEntries(fields), error.requestId);
+  const fields: Record<string, string> = {};
+  for (const one of Array.isArray(errors) ? errors.map(partsOf) : []) {
+    const name = String(one.field ?? "").replace(/^\//, "");
+    fields[name] = [fields[name], one.message].filter(Boolean).join(" ");
+  }
+  return new ApiError(code, message, fields, typeof requestId === "string" ? requestId : undefined);
+}
+
+function partsOf(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null ? { ...value } : {};
 }

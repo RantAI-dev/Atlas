@@ -6,6 +6,9 @@ type Page<Row> = { data: Row[]; nextCursor: string | null };
 export type Pages<Row> = {
   rows: Row[] | undefined;
   error: ApiError | null;
+  /** What failed: the first load or a refresh of it, or the next page. */
+  hasFailedOnMore: boolean;
+  /** Does again what failed. */
   retry: () => void;
   /** Loads the next page, or undefined on the last one. */
   more: (() => void) | undefined;
@@ -26,7 +29,8 @@ export function usePages<Row>(
   return {
     rows: query.data?.pages.flatMap((page) => page.data),
     error: query.error,
-    retry: () => void query.refetch(),
+    hasFailedOnMore: query.isFetchNextPageError,
+    retry: () => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch()),
     more: query.hasNextPage ? () => void query.fetchNextPage() : undefined,
     isLoadingMore: query.isFetchingNextPage,
   };

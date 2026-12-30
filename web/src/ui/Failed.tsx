@@ -36,3 +36,16 @@ export function Failed({ title, error, retry, children = error.message }: Props)
     </div>
   );
 }
+
+/** Above something that was loaded before and could not be loaded again. */
+export function Outdated({
+  what,
+  error,
+  retry,
+}: Pick<Props, "error" | "retry"> & { what: string }) {
+  return (
+    <Failed title={`${what} could not be refreshed`} error={error} retry={retry}>
+      What you see here may have changed since.
+    </Failed>
+  );
+}

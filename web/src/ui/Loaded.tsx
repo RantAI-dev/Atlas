@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { ApiError } from "../contracts/client";
-import { Failed } from "./Failed";
+import { Failed, Outdated } from "./Failed";
 import { Loading } from "./Loading";
 
 type Props<Data> = {
@@ -14,10 +14,15 @@ type Props<Data> = {
 /** One thing of the API, with its loading and failed states. For a list there is `PagedTable`. */
 export function Loaded<Data>({ query, what, children }: Props<Data>) {
   const { data, error, refetch } = query;
-  // What is already on the screen stays there when a later refresh fails.
-  if (data !== undefined) return children(data);
-  if (error === null) return <Loading />;
+  const retry = () => void refetch();
+  if (data === undefined) {
+    if (error === null) return <Loading />;
+    return <Failed title={`${what} could not be loaded`} error={error} retry={retry} />;
+  }
   return (
-    <Failed title={`${what} could not be loaded`} error={error} retry={() => void refetch()} />
+    <>
+      {error !== null && <Outdated what={what} error={error} retry={retry} />}
+      {children(data)}
+    </>
   );
 }

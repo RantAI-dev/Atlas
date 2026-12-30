@@ -10,11 +10,8 @@ export function CreateNotePage() {
       <Form
         action={create}
         failed="The note was not created"
-        onSubmit={(values: Record<"name", string>) =>
-          create.mutate(values, {
-            onSuccess: ({ id }) => navigate({ to: "/notes/$id", params: { id } }),
-          })
-        }
+        input={(text) => ({ name: text("name") })}
+        onDone={({ id }) => navigate({ to: "/notes/$id", params: { id } })}
       >
         <TextField label="Name" name="name" hint="Unique in the project." />
         <FormActions submit="Create note">

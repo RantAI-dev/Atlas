@@ -23,7 +23,16 @@ test("an error keeps its code, its fields and its request id", async () => {
 });
 
 test("an answer that is not from Atlas, like a proxy's page, says that Atlas is not there", async () => {
-  for (const body of ["<html>Bad gateway</html>", "", undefined, null, {}]) {
+  for (const body of [
+    "<html>",
+    "",
+    undefined,
+    null,
+    {},
+    { error: {} },
+    { error: "x" },
+    { error: { code: 1 } },
+  ]) {
     const response = new Response(null, { status: 502 });
     const error = await failed(read(Promise.resolve({ error: body, response })));
     expect(error).toMatchObject({ code: "unavailable" });
@@ -34,4 +43,20 @@ test("no answer at all is offline", async () => {
   expect(await failed(read(Promise.reject(new TypeError("Failed to fetch"))))).toMatchObject({
     code: "offline",
   });
+});
+
+test("two errors of one field are both kept, and odd ones do no harm", async () => {
+  const response = new Response(null, { status: 400 });
+  const send = (errors: unknown) =>
+    failed(
+      read(Promise.resolve({ error: { error: { code: "a", message: "b", errors } }, response })),
+    );
+  const two = [
+    { field: "/name", message: "Too long." },
+    { field: "/name", message: "No spaces." },
+  ];
+  expect(await send(two)).toMatchObject({ fields: { name: "Too long. No spaces." } });
+  for (const odd of ["oops", null, 3])
+    expect(await send(odd)).toMatchObject({ code: "a", fields: {} });
+  expect(await send([{ message: "No field." }, "x"])).toMatchObject({ code: "a" });
 });

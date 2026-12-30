@@ -2,7 +2,7 @@ import { createLink } from "@tanstack/react-router";
 import type { ComponentProps, ReactNode } from "react";
 import type { Pages } from "../lib/pages";
 import { Button } from "./Button";
-import { Failed } from "./Failed";
+import { Failed, Outdated } from "./Failed";
 import { Loading } from "./Loading";
 
 export type Column<Row> = {
@@ -27,14 +27,15 @@ type Props<Row> = {
 /** A list of the API, with its loading, empty, failed and "show more" states. */
 export function PagedTable<Row extends { id: string }>(props: Props<Row>) {
   const { pages, columns, what, empty } = props;
-  const { rows, error, retry, more, isLoadingMore } = pages;
+  const { rows, error, hasFailedOnMore, retry, more, isLoadingMore } = pages;
   if (rows === undefined) {
     if (error === null) return <Loading />;
     return <Failed title={`${what} could not be loaded`} error={error} retry={retry} />;
   }
-  if (rows.length === 0) return empty;
+  if (rows.length === 0 && error === null) return empty;
   return (
     <div className="grid justify-items-start gap-4">
+      {error !== null && !hasFailedOnMore && <Outdated what={what} error={error} retry={retry} />}
       <table className="w-full border-line border-t">
         <thead>
           <tr className="h-9 border-line border-b text-left text-muted text-note">
@@ -49,7 +50,10 @@ export function PagedTable<Row extends { id: string }>(props: Props<Row>) {
           {rows.map((row) => (
             <tr key={row.id} className="h-12 border-line border-b tabular-nums hover:bg-ink/3">
               {columns.map(({ head, cell, from }) => (
-                <td key={head} className={`py-2 pr-3 ${from ? widths[from] : ""}`}>
+                <td
+                  key={head}
+                  className={`py-2 pr-3 not-first:whitespace-nowrap ${from ? widths[from] : ""}`}
+                >
                   {cell(row)}
                 </td>
               ))}
@@ -57,7 +61,7 @@ export function PagedTable<Row extends { id: string }>(props: Props<Row>) {
           ))}
         </tbody>
       </table>
-      {error !== null && (
+      {error !== null && hasFailedOnMore && (
         <Failed title="The rest could not be loaded" error={error} retry={retry} />
       )}
       {error === null && more !== undefined && (
@@ -70,7 +74,7 @@ export function PagedTable<Row extends { id: string }>(props: Props<Row>) {
 }
 
 function Name(props: ComponentProps<"a">) {
-  return <a {...props} className="break-words font-medium underline-offset-3 hover:underline" />;
+  return <a {...props} className="wrap-anywhere font-medium underline-offset-3 hover:underline" />;
 }
 
 /** The name of a row, which opens it. */

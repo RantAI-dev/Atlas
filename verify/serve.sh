@@ -18,5 +18,6 @@ key_file="$(mktemp)"
 "${CARGO_TARGET_DIR:-rust/target}/debug/examples/notes" "127.0.0.1:$API_PORT" "$key_file" & service=$!
 trap 'kill "$service" 2>/dev/null; rm -f "$key_file"' EXIT
 for _ in $(seq 100); do [ -s "$key_file" ] && break; sleep 0.1; done
+[ -s "$key_file" ] || { echo "serve: the service did not start (its reason is above)." >&2; exit 1; }
 API_KEY="$(cat "$key_file")"; export API_KEY
 cd web && node_modules/.bin/vite preview --mode example --host 127.0.0.1 --port "$WEB_PORT" --strictPort

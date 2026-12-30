@@ -1,57 +1,124 @@
 import { afterEach, expect, test } from "bun:test";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { QueryClient, QueryClientProvider, useMutation } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { ApiError } from "../contracts/client";
+import { ActionButton } from "./ActionButton";
 import { Form, FormActions } from "./Form";
 import { TextField } from "./TextField";
 
 afterEach(cleanup);
 
-const idle = { error: null, isPending: false };
+type Vm = { name: string; cpus: number };
 
-function form(action: { error: ApiError | null; isPending: boolean }, sent: unknown[] = []) {
+type Server = { save: (vm: Vm) => Promise<string>; onDone: () => void };
+
+function VmForm({ save, onDone }: Server) {
+  const action = useMutation<string, ApiError, Vm>({ mutationFn: save });
   return (
-    <Form action={action} failed="Not saved" onSubmit={(values) => sent.push(values)}>
+    <Form
+      action={action}
+      failed="Not saved"
+      input={(text) => ({ name: text("name"), cpus: Number(text("cpus")) })}
+      onDone={onDone}
+    >
       <TextField label="Name" name="name" hint="Unique." />
-      <TextField label="Memory" name="memory" />
+      <TextField label="CPUs" name="cpus" defaultValue="2" />
       <FormActions submit="Save" />
     </Form>
   );
 }
 
-test("sends the text of every field by its name", () => {
-  const sent: unknown[] = [];
-  const { getByRole, getByLabelText } = render(form(idle, sent));
-  fireEvent.change(getByLabelText("Name"), { target: { value: "web-01" } });
-  fireEvent.click(getByRole("button"));
-  expect(sent).toEqual([{ name: "web-01", memory: "" }]);
+function StartButton({ start }: { start: () => Promise<void> }) {
+  return (
+    <ActionButton action={useMutation<void, ApiError>({ mutationFn: start })}>Start</ActionButton>
+  );
+}
+
+const show = (part: ReactNode) =>
+  render(<QueryClientProvider client={new QueryClient()}>{part}</QueryClientProvider>);
+
+/** A form whose server gives these answers in turn, and what was sent to it. */
+function openForm(...answers: (ApiError | "ok")[]) {
+  const sent: Vm[] = [];
+  let done = 0;
+  const save = async (vm: Vm) => {
+    sent.push(vm);
+    const answer = answers.shift();
+    if (answer instanceof ApiError) throw answer;
+    return "saved";
+  };
+  const onDone = () => {
+    done += 1;
+  };
+  const view = show(<VmForm save={save} onDone={onDone} />);
+  const field = (label: string) => view.getByLabelText(label) as HTMLInputElement;
+  return {
+    ...view,
+    sent,
+    done: () => done,
+    field,
+    type: (label: string, value: string) => fireEvent.change(field(label), { target: { value } }),
+    save: () => fireEvent.click(view.getByRole("button")),
+  };
+}
+
+const wrong = (fields: Record<string, string>) =>
+  new ApiError("invalid_request", "Check the fields.", fields);
+
+test("a double click sends once, and the next click sends again", async () => {
+  const form = openForm("ok", "ok");
+  form.type("Name", "web-01");
+  form.save();
+  form.save();
+  await waitFor(() => expect(form.done()).toBe(1));
+  expect(form.sent).toEqual([{ name: "web-01", cpus: 2 }]);
+  await waitFor(() => expect(form.getByRole("button").hasAttribute("disabled")).toBe(false));
+  form.save();
+  await waitFor(() => expect(form.sent).toHaveLength(2));
 });
 
-test("does not send again while it is being sent", () => {
-  const sent: unknown[] = [];
-  const { getByLabelText } = render(form({ ...idle, isPending: true }, sent));
-  const input = getByLabelText("Name") as HTMLInputElement;
-  if (input.form) fireEvent.submit(input.form);
-  expect(sent).toEqual([]);
+test("puts an error at its field and the cursor in it, until the reader corrects it", async () => {
+  const form = openForm(wrong({ cpus: "Use 1 or more." }));
+  form.type("CPUs", "0");
+  form.save();
+  expect(await form.findByText("Use 1 or more.")).toBeTruthy();
+  expect(document.activeElement).toBe(form.field("CPUs"));
+  expect(form.field("CPUs").getAttribute("aria-invalid")).toBe("true");
+  expect(form.field("CPUs").value).toBe("0");
+  expect(form.queryByRole("alert")).toBeNull();
+  expect(form.done()).toBe(0);
+
+  form.type("CPUs", "4");
+  expect(form.queryByText("Use 1 or more.")).toBeNull();
+  expect(form.field("CPUs").getAttribute("aria-invalid")).toBe("false");
 });
 
-test("puts an error at its field and the cursor in it, and keeps what was typed", () => {
-  const view = render(form(idle));
-  fireEvent.change(view.getByLabelText("Memory"), { target: { value: "0" } });
+test("the same error twice is shown twice", async () => {
+  const form = openForm(wrong({ name: "Taken." }), wrong({ name: "Taken." }));
+  form.save();
+  expect(await form.findByText("Taken.")).toBeTruthy();
+  form.type("Name", "again");
+  form.save();
+  expect(await form.findByText("Taken.")).toBeTruthy();
+});
+
+test("an error about a field the form does not have is still shown", async () => {
+  const form = openForm(wrong({ image: "It is gone.", name: "Taken." }));
+  form.save();
+  const alert = await form.findByRole("alert");
+  expect(alert.textContent).toContain("It is gone.");
+  expect(alert.textContent).not.toContain("Taken.");
+});
+
+test("a button that changes something sends once on a double click", async () => {
+  let sent = 0;
+  const start = async () => {
+    sent += 1;
+  };
+  const view = show(<StartButton start={start} />);
   fireEvent.click(view.getByRole("button"));
-  const error = new ApiError("invalid_request", "Check the fields.", { memory: "Use 1 or more." });
-  view.rerender(form({ error, isPending: false }));
-  const memory = view.getByLabelText("Memory") as HTMLInputElement;
-  expect(memory.getAttribute("aria-invalid")).toBe("true");
-  expect(document.activeElement).toBe(memory);
-  expect(memory.value).toBe("0");
-  expect(view.getByText("Use 1 or more.")).toBeTruthy();
-  expect(view.queryByRole("alert")).toBeNull();
-});
-
-test("an error about a field the form does not have is still shown", () => {
-  const view = render(form(idle));
   fireEvent.click(view.getByRole("button"));
-  const error = new ApiError("invalid_request", "Check the fields.", { image: "It is gone." });
-  view.rerender(form({ error, isPending: false }));
-  expect(view.getByRole("alert").textContent).toContain("It is gone.");
+  await waitFor(() => expect(view.getByRole("button").hasAttribute("disabled")).toBe(false));
+  expect(sent).toBe(1);
 });

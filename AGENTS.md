@@ -31,8 +31,8 @@ Then `scripts/gen-api.sh`: it writes the types the console uses. **The console**
 | A screen | `Screen` with `title`, `parent` and `actions`. One `primary` action |
 | A list | `usePages` in `queries.ts`, shown with `PagedTable`. It has the loading, empty, failed and "more" states |
 | One thing | `useQuery` in `queries.ts`, shown with `Loaded` and `Facts` |
-| A form | `Form` with `action={mutation}`. Errors of the server appear at their field by themselves |
-| A change without a form | `Button` with `isBusy={mutation.isPending}`, and one `ActionError` for all of them |
+| A form | `Form` with `action={mutation}` and `input`, which makes the request. It shows the errors and sends once |
+| A change without a form | `ActionButton` with `action={mutation}`, and one `ActionError` for all of them |
 | Fresh data after a change | `onSuccess: () => client.invalidateQueries({ queryKey: [KEY] })` in the mutation |
 | A test | `openPage(feature, "/address", { "GET /v1/…": page([…]) })`, then `press` and `fill` |
 | A flow in the browser | `verify/<name>.spec.ts`, with `look(page, info, "state")` in every state: both themes, contrast, names |

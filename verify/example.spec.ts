@@ -18,7 +18,7 @@ test("example: create, refuse a second one, rename, lock", async ({ page }, info
   await look(page, info, "field-error");
 
   await page.getByLabel("Name").fill("Atrium");
-  await press("Create note");
+  await page.getByRole("button", { name: "Create note" }).dblclick();
   await expect(heading("Atrium")).toBeVisible();
   await look(page, info, "created");
 
@@ -59,6 +59,24 @@ test("example: on a phone the menu opens over the page and closes when something
   await menu.getByRole("link", { name: "Notes" }).click();
   await expect(menu).toBeHidden();
   await look(page, info, "list");
+});
+
+test("example: the longest name without a space fits on every screen", async ({ page }, info) => {
+  const name = "w".repeat(120);
+  await page.goto("/notes/create");
+  await page.getByLabel("Name").fill(name);
+  await page.getByRole("button", { name: "Create note" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await look(page, info, `long-one-${width}`);
+  }
+  await page.getByRole("link", { name: "Notes" }).first().click();
+  await expect(page.getByRole("link", { name })).toBeVisible();
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await look(page, info, `long-list-${width}`);
+  }
 });
 
 test("example: what cannot be found or loaded says so", async ({ page }, info) => {

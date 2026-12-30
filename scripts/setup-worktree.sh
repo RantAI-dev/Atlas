@@ -16,8 +16,8 @@ done
 scripts/get-tools.sh
 
 # A stale lockfile must fail here, not be rewritten by an agent halfway through a task.
-if command -v bun >/dev/null; then (cd web && bun install --frozen-lockfile)
-else echo "setup: no bun here, so web/ is not ready. Install it: https://bun.sh"; fi
+command -v bun >/dev/null || { echo "setup: FAIL. bun is missing. Install it: https://bun.sh" >&2; exit 1; }
+(cd web && bun install --frozen-lockfile)
 [ -f rust/Cargo.toml ] && (cd rust && cargo fetch --locked)
 
 echo "setup: ready"

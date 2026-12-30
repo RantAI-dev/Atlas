@@ -22,6 +22,19 @@ test("lists the notes, page by page", async () => {
   expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
 });
 
+test("tries the next page again when it failed", async () => {
+  const lobby = { ...atrium, id: "0193b2c4-0000-7c3f-9d2a-5e8f1b6c4d90", name: "Lobby" };
+  const screen = openPage(notes, "/notes", { "GET /v1/notes": page([atrium], "next") });
+  await screen.findByRole("link", { name: "Atrium" });
+  screen.answer("GET /v1/notes", failure("unavailable"));
+  await screen.press("Show more");
+  expect(screen.getByText("The rest could not be loaded")).toBeTruthy();
+  screen.answer("GET /v1/notes", page([lobby]));
+  await screen.press("Try again");
+  expect(screen.getByRole("link", { name: "Atrium" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Lobby" })).toBeTruthy();
+});
+
 test("says how to start when there are none", async () => {
   const screen = openPage(notes, "/notes", { "GET /v1/notes": page([]) });
   expect(await screen.findByText("No notes yet")).toBeTruthy();

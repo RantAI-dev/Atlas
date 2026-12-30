@@ -8,32 +8,42 @@ import {
   useState,
 } from "react";
 import type { ApiError } from "../contracts/client";
+import { type Action, useOnce } from "../lib/once";
 import { Button } from "./Button";
 import { Notice } from "./Notice";
 
-type Send = { error: ApiError | null; isPending: boolean };
+type Sending = { error: ApiError | null; isPending: boolean };
 
-const Sending = createContext<Send>({ error: null, isPending: false });
+const Sending = createContext<Sending>({ error: null, isPending: false });
 
-/** What the server said is wrong with a field, for the parts that show one. */
-export function useFieldError(name: string): string | undefined {
-  return use(Sending).error?.fields[name];
+/** For a part that is a field: what is wrong with it, until the reader changes it. */
+export function useFieldError(name: string) {
+  const { error } = use(Sending);
+  const [corrected, setCorrected] = useState<ApiError | null>(null);
+  return {
+    error: error === corrected ? undefined : error?.fields[name],
+    onChange: () => setCorrected(error),
+  };
 }
 
-type Props<Name extends string> = {
-  /** The mutation this form starts. Its errors appear by themselves, at the field they are about. */
-  action: Send;
+type Props<Input, Data> = {
+  /** The mutation this form sends. Its errors appear by themselves, at the field they are about. */
+  action: Action<Input, Data>;
   /** The heading of a failure that is not about one field: "The note was not created". */
   failed: string;
-  /** Gets the text of every field by its name. */
-  onSubmit: (values: Record<Name, string>) => void;
+  /** Makes the request from the fields: `(text) => ({ name: text("name"), cpus: Number(text("cpus")) })`. */
+  input: (text: (name: string) => string) => Input;
+  onDone: (data: Data) => void;
   children: ReactNode;
 };
 
-export function Form<Name extends string>({ action, failed, onSubmit, children }: Props<Name>) {
-  const [sent, setSent] = useState<string[]>([]);
+export function Form<Input, Data>(props: Props<Input, Data>) {
+  const { action, failed, input, onDone, children } = props;
+  const [asked, setAsked] = useState<string[]>();
   const form = useRef<HTMLFormElement>(null);
-  const { error, isPending } = action;
+  const send = useOnce(action);
+  // A failure from before this form was opened is not about it.
+  const error = asked === undefined ? null : action.error;
 
   // The reader goes on typing at the first field that is wrong.
   useEffect(() => {
@@ -42,26 +52,27 @@ export function Form<Name extends string>({ action, failed, onSubmit, children }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isPending) return;
-    const values = [...new FormData(event.currentTarget)].map(([name, value]) => [
-      name,
-      `${value}`,
-    ]);
-    setSent(values.map(([name = ""]) => name));
-    onSubmit(Object.fromEntries(values));
+    const values = new FormData(event.currentTarget);
+    setAsked([...values.keys()]);
+    const text = (name: string) => {
+      const value = values.get(name);
+      if (value === null) throw new Error(`the form has no field "${name}"`);
+      return String(value);
+    };
+    send(input(text), onDone);
   }
 
   const fields = Object.entries(error?.fields ?? {});
   // An error about something this form does not ask for has no field to stand at.
-  const homeless = fields.filter(([name]) => !sent.includes(name));
+  const homeless = fields.filter(([name]) => !asked?.includes(name));
   return (
-    <Sending value={action}>
+    <Sending value={{ error, isPending: action.isPending }}>
       <form ref={form} noValidate onSubmit={submit} className="grid max-w-150 gap-6">
         {error !== null && (fields.length === 0 || homeless.length > 0) && (
           <Notice kind="bad" title={failed}>
             {error.message}
             {homeless.map(([name, message]) => (
-              <p key={name}>{`${name}: ${message}`}</p>
+              <p key={name}>{name === "" ? message : `${name}: ${message}`}</p>
             ))}
           </Notice>
         )}

@@ -18,7 +18,7 @@ type Props = {
 export function TextField(props: Props) {
   const { label, name, type = "text", defaultValue, hint, unit, isOptional } = props;
   const id = useId();
-  const error = useFieldError(name);
+  const { error, onChange } = useFieldError(name);
   const note = error ?? hint;
   return (
     <div className="grid content-start gap-1.5">
@@ -28,7 +28,7 @@ export function TextField(props: Props) {
       </label>
       <div className="relative">
         <input
-          {...{ id, name, type, defaultValue }}
+          {...{ id, name, type, defaultValue, onChange }}
           aria-invalid={error !== undefined}
           aria-describedby={note === undefined ? undefined : `${id}-note`}
           autoComplete="off"

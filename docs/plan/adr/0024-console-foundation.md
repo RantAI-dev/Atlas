@@ -16,8 +16,8 @@ like. What is left to settle is the shape of the code, for agents that are often
 - `web/src/example/notes/` is the feature to copy. It runs against the example service of `platform`, is tested like
   a feature, and is in no build that ships.
 - The parts in `web/src/ui/` hold the states. A list cannot be made without its empty text. A form shows every error
-  of the server, also one about a field it does not have. A feature may not use a bare element, an effect, a colour or
-  a size of its own.
+  of the server, also one about a field it does not have, and sends once on a double click. A feature may not use a bare
+  control, an effect, a colour or a size of its own.
 - The types come from the Rust code (`scripts/gen-api.sh`), and a link to an address that does not exist does not compile.
 - `verify/look.ts` captures a state in both themes and checks it against WCAG 2.2 AA with axe.
 

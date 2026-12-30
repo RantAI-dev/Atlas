@@ -31,6 +31,7 @@ otherwise only for a state. Lines separate things, not boxes. It follows the the
 | `Loaded`, `Facts` | One thing and what is known about it |
 | `Form`, `TextField`, `FormActions` | A form in one column, at most 600 pixels wide |
 | `Button`, `ButtonLink` | `primary` once on a screen, `plain`, `quiet` for a way out, `danger` for what cannot be undone |
+| `ActionButton` | A button that changes something. It is busy meanwhile and sends once |
 | `Notice`, `ActionError` | Something to know before going on; an action that was refused |
 | `Status` | An icon and a word |
 | `Empty` | What will be here, and the way to the first one |

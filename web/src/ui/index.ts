@@ -1,4 +1,5 @@
 /** The parts every screen is built from. A feature uses these and no bare button, input or table. */
+export { ActionButton } from "./ActionButton";
 export { ActionError } from "./ActionError";
 export { Button, ButtonLink } from "./Button";
 export { Empty } from "./Empty";

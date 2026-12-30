@@ -1,7 +1,7 @@
 import { Lock, Pencil } from "lucide-react";
 import { useState } from "react";
 import { formatMoment } from "../../lib/format";
-import { ActionError, Button, Facts, Loaded, Screen } from "../../ui";
+import { ActionButton, ActionError, Button, Facts, Loaded, Screen } from "../../ui";
 import { NoteStatus } from "./NoteStatus";
 import { useLockNote, useNote } from "./queries";
 import { RenameNoteForm } from "./RenameNoteForm";
@@ -15,9 +15,9 @@ export function NotePage({ id }: { id: string }) {
       <Button icon={Pencil} onClick={() => setIsRenaming(true)}>
         Rename
       </Button>
-      <Button icon={Lock} onClick={() => lock.mutate()} isBusy={lock.isPending}>
+      <ActionButton icon={Lock} action={lock}>
         Lock
-      </Button>
+      </ActionButton>
     </>
   );
   return (

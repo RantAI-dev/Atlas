@@ -42,8 +42,9 @@ async fn main() -> Result<(), Box<dyn Error>> {
                 issue_api_key(&state, project, Role::Admin, "example").await
             };
             let key = key.await.map_err(|error| error.code().as_str())?;
-            std::fs::write(key_file, key)?;
             let listener = tokio::net::TcpListener::bind(address).await?;
+            // After the bind: whoever waits for this file may then send requests.
+            std::fs::write(key_file, key)?;
             let router = router.layer(from_fn(around_request)).with_state(state);
             Ok(axum::serve(listener, router).await?)
         }
