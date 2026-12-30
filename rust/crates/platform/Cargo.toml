@@ -1,0 +1,33 @@
+[package]
+name = "platform"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[features]
+# TestApp and the sweep, for the tests of other crates, and a clock that a test can move.
+testing = ["dep:http-body-util", "dep:tower"]
+
+[dependencies]
+axum.workspace = true
+chrono.workspace = true
+etcd-client.workspace = true
+futures-util.workspace = true
+hex.workspace = true
+http-body-util = { workspace = true, optional = true }
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tower = { workspace = true, optional = true }
+tracing.workspace = true
+utoipa.workspace = true
+utoipa-axum.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+platform = { path = ".", features = ["testing"] }
+
+[lints]
+workspace = true

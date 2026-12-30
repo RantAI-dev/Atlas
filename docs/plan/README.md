@@ -32,7 +32,7 @@ This directory is the plan. It is written to be executed mostly by AI agents und
 | 09 | [Observability and operations](09-observability-and-operations.md) | Signals, SLOs, audit log, day-2 operations |
 | 10 | [UI](10-ui.md) | Console stack, tokens, information architecture, craft rules |
 | 11 | [Appliance, install, upgrade](11-appliance-install-upgrade.md) | Image, installer, air gap, A/B updates |
-| 12 | [Repository layout and engineering](12-repo-layout-and-engineering.md) | Crates, the gate, build infrastructure, protected and risky paths |
+| 12 | [Repository layout and engineering](12-repo-layout-and-engineering.md) | Crates, the gate, build infrastructure, protected and risky paths. The code layout is now in [ADR-0023](adr/0023-code-layout-features-over-platform.md) |
 | 13 | [AI development process](13-ai-development-process.md) | Roles and models, independence rules, token strategy, human ownership |
 | 14 | [Milestones](14-milestones.md) | M0–M5 scope, exit criteria, fault-injection plans, estimates |
 | 15 | [Risks and open questions](15-risks-and-open-questions.md) | Risk register, decisions waiting for the owner |

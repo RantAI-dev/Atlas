@@ -11,6 +11,7 @@
 # Where the generated code goes, one line per target. Languages: ts, rust, python. Example:
 #   @emit ts src/contracts/error-codes.ts
 #   @emit rust rust/crates/api/src/error_codes.rs
+@emit rust rust/crates/platform/src/error_codes.rs
 # A published API that already returns a status outside the standard table names it here:
 #   @allow-status 422
 invalid_request	400	The request is not valid.

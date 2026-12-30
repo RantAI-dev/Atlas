@@ -13,6 +13,8 @@ for f in .env .env.local; do
   [ -e "$f" ] || { [ -f "$main_root/$f" ] && [ "$main_root" != "$PWD" ] && ln -s "$main_root/$f" "$f"; } || true
 done
 
+scripts/get-tools.sh
+
 # A stale lockfile must fail here, not be rewritten by an agent halfway through a task.
 [ -f bun.lock ]        && bun install --frozen-lockfile
 [ -f pnpm-lock.yaml ]  && pnpm install --frozen-lockfile

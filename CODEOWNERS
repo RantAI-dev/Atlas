@@ -14,3 +14,10 @@
 /.agents/team              @kleopasevan
 /scripts/verify.sh         @kleopasevan
 /AGENTS.md                 @kleopasevan
+/scripts/                  @kleopasevan
+/rust/Cargo.toml           @kleopasevan
+/rust/clippy.toml          @kleopasevan
+/rust/rust-toolchain.toml  @kleopasevan
+/rust/crates/architecture/ @kleopasevan
+/rust/crates/features/tests/ @kleopasevan
+/rust/crates/platform/src/testing/ @kleopasevan

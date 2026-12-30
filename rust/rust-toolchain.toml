@@ -1,0 +1,5 @@
+# One version for every machine and CI, so a lint does not pass on one and fail on another.
+[toolchain]
+channel = "1.100.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]
