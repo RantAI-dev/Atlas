@@ -429,7 +429,34 @@ None.
 
 ## Slices
 
-Filled in by the `slice` skill, after the approval.
+Before S1 comes the code foundation: the layout of the code, the store, the checks. It changes nothing a user
+sees, so it claims no example and is a pull request of its own.
+
+The order settles the largest risks first: running QEMU (S1), its screen (S3) and closing its network (S4). From
+S5 on, each slice also brings its command and its MCP tool, as D4 and D13 say. Until S12, the Debian image is
+put on the server by the same kind of command that makes accounts (D18).
 
 | Slice | What a user can do after it | Examples | Depends on |
 |---|---|---|---|
+| S1 | Sign in, make a Debian VM and see it reach Running; it outlives a restart of Atlas | E1 E21 E39 | - |
+| S2 | Be let in, or refused, by role, by project and after wrong passwords | E56 E57 E75 E79 | S1 |
+| S3 | Open the VM's screen and sign in to it | E4 E22 E23 E89 | S2 |
+| S4 | A VM cannot reach the server, pose as another, or starve the rest | E60 E61 E78 E90 | S3 |
+| S5 | Do the same with the `atlas` command and from an AI agent | E5 E58 E65 | S2 |
+| S6 | See every mistake in the form at once, and never make a VM twice | E8 E9 E10 E16 E20 | S1 |
+| S7 | Never promise more than the server has | E11 E12 E13 E17 | S6 |
+| S8 | Shut down, start, restart and power off | E14 E27 E28 E29 E30 E31 E70 | S3 S7 |
+| S9 | See what went wrong: not created, crashed, paused, unknown | E18 E19 E40 E62 E63 E68 | S8 |
+| S10 | The server restarts and the VMs come back as they were | E36 E37 E38 E72 | S9 |
+| S11 | Share a screen, lose the connection, lose the right to it | E24 E25 E26 | S8 |
+| S12 | Add a ready-made image, and remove one | E49 E50 E51 E55 | S2 |
+| S13 | Upload an ISO or a disk | E52 E53 E54 E67 E73 E92 | S5 S12 |
+| S14 | Make a VM from an ISO or from an own disk | E2 E3 E69 E74 | S8 S13 |
+| S15 | Delete a VM and get it back | E15 E32 E41 E42 E43 E47 E71 | S9 |
+| S16 | A deleted VM goes for good, by hand or after 7 days | E44 E45 E46 E48 E91 | S15 |
+| S17 | Change a VM's name, size and settings | E33 E34 E35 | S8 |
+| S18 | Choose the CPU type | E86 E87 E88 E95 | S17 |
+| S19 | Find a VM among a thousand, by name or by tag | E6 E7 E64 E84 E85 | S12 S17 |
+| S20 | See how busy a VM is | E80 E81 E82 E83 E93 E94 | S5 S8 |
+| S21 | See who did what, also when the VM is gone | E59 E76 E77 | S5 S16 |
+| S22 | Polish: every screen looks and reads like one product | E66 | S4 S10 S11 S14 S18 S19 S20 S21 |
