@@ -17,7 +17,7 @@ own control plane over engines that already exist, such as QEMU/KVM. There is no
 
 - `docs/specs/` — what is to be built, as examples of done. Approved by merging.
 - `docs/features/` — the feature map: where each feature is and what must be true.
-- `docs/plan/` — the earlier plan and its decision records. See Traps.
+- `docs/plan/v1.md` — what v1 is, its stages and the order of features. The rest of `docs/plan/`: see Traps.
 - `CubeSandbox/` is somebody else's code, read for reference. It is not part of this repository.
 
 ## Rules the gate enforces
@@ -71,8 +71,8 @@ an endpoint, an error, a log line, a config variable or a table. The ones broken
 Things that went wrong in this repo. Add a line when the same mistake happens twice. Delete the line
 once a lint rule or a test catches it.
 
-- `docs/plan/` is the plan of 11 December 2026. It builds an own VMM first. The owner has since decided that v1
-  uses existing engines, so where the plan and `docs/specs/` differ, the spec is right.
+- Most of `docs/plan/` is from 11 December 2026 and builds an own VMM first. `docs/plan/v1.md` says what still
+  holds. Where they differ, `v1.md` is right, and a spec in `docs/specs/` is right over both.
 
 ## Roles
 

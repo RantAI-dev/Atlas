@@ -1,6 +1,6 @@
 # ADR-0003: One VMM engine for sandboxes and classic VMs; no QEMU bridge
 
-- Status: accepted
+- Status: superseded by [ADR-0019](0019-qemu-over-qmp-for-v1.md) for v1; still the direction after it
 - Date: 2026-12-11
 - Deciders: owner
 

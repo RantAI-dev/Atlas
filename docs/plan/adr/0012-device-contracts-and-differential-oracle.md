@@ -1,6 +1,6 @@
 # ADR-0012: Executable device contracts and a differential oracle
 
-- Status: accepted
+- Status: superseded by [ADR-0019](0019-qemu-over-qmp-for-v1.md) for v1; returns with an engine of our own
 - Date: 2026-12-11
 - Deciders: owner
 

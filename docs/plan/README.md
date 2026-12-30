@@ -1,5 +1,8 @@
 # Atlas — implementation plan
 
+> **Read [v1.md](v1.md) first.** It says what is being built now, and which parts of the plan of 11 December 2026
+> below no longer hold. Where they differ, v1.md is right.
+
 Atlas is a self-hosted platform, installable on one server and growing to a rack without Kubernetes, that combines AI-agent **sandboxes** (KVM microVMs restored from snapshots in tens of milliseconds, E2B-SDK compatible), **classic virtual machines** (Windows and Linux from ISO, Secure Boot, TPM 2.0, browser console, live migration, HA), and a **storage platform** (block, NFS, S3) — plus a seam that lets an existing model-serving engine run on it.
 
 This directory is the plan. It is written to be executed mostly by AI agents under human ownership of a small set of decisions, and every milestone ends at a gate with evidence, not at a date.

@@ -1,6 +1,6 @@
 # ADR-0015: Debian appliance image with signed A/B updates
 
-- Status: accepted
+- Status: accepted for the ISO; [ADR-0020](0020-one-package-set-iso-and-installer.md) adds an installer
 - Date: 2026-12-11
 - Deciders: owner
 

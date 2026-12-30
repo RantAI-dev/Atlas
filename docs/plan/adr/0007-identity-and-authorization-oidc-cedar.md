@@ -1,6 +1,6 @@
 # ADR-0007: OIDC federation, hashed API keys, Cedar authorization
 
-- Status: accepted
+- Status: accepted; [ADR-0021](0021-direct-ldap-sign-in.md) adds LDAP
 - Date: 2026-12-11
 - Deciders: owner
 
