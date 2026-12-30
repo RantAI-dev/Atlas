@@ -2,7 +2,24 @@
 
 A self-hosted platform for virtual machines, AI-agent sandboxes and storage, for companies that run their own
 servers. It starts on one server and grows to many clusters under one console, without Kubernetes. Atlas is its
-own control plane over engines that already exist, such as QEMU/KVM. There is no product code yet: specs come first.
+own control plane over engines that already exist, such as QEMU/KVM. The foundation is there and no feature yet.
+
+## Add a feature
+
+A spec comes first (see Roles). Then **do not start from an empty file**: `rust/crates/platform/tests/notes/` is the
+example. Copy it to `rust/crates/features/src/<plural>/`, add it to `features/src/lib.rs`, and copy how it does things:
+
+| You need | Use, and do not write your own |
+|---|---|
+| Who is calling, what they may do | `caller: Caller` in the handler, then `caller.require(Role::Developer)?` before anything that changes something |
+| To keep something | `impl Record` for its type. `unique()` names the values only one may have; a second one is a 409 |
+| To read | `state.store.get`, `state.store.list` with `PageQuery` and `Page` |
+| To change | `transact!(state.store, async \|tx\| { … })?`: read with `tx.get`, apply the rule, then `tx.update` |
+| A request that is wrong | `Check` in `types.rs`. It reports every bad field at once |
+| Not found, a wrong state | `?` on a read gives 404. `AppError::conflict("…")` for a rule of yours |
+| A field that must be sent and may be null | `Nullable<T>`. A plain `Option` lets a forgotten field erase the value |
+| The time | `state.clock.now()`. A test lets it pass with `app.state.clock.advance(…)` |
+| A rule two callers can race for | Test it with `post_at_once` |
 
 ## Commands
 
@@ -10,12 +27,18 @@ own control plane over engines that already exist, such as QEMU/KVM. There is no
 |---|---|
 | Everything, before any handoff | `scripts/check.sh` (budget: 10 minutes) |
 | Only the parts your change can affect, while iterating | `scripts/check.sh --changed` (budget: 2 minutes) |
+| One feature's tests | `cd rust && ATLAS_ETCD_ENDPOINTS=$(../scripts/dev-etcd.sh) cargo test -p features <name>` |
+| Run the service here | `cd rust && export ATLAS_ETCD_ENDPOINTS=$(../scripts/dev-etcd.sh)`, then `cargo run -p atlasd`. A key for it: `cargo run -p atlasd key admin me` |
 | Does it work when the product runs | `scripts/verify.sh` (drives the flows, keeps evidence in `.evidence/`) |
 | What "done" means for a feature | `scripts/spec.sh list` · `scripts/spec.sh examples <slug>` · `scripts/feature-map.sh list` |
 | Every feature Atlas will have, in order | `scripts/product-map.sh list` |
 
 ## Where code lives
 
+- `rust/crates/platform/` — what every feature needs: caller, store, errors, checks, lists. Knows no feature.
+- `rust/crates/features/src/<name>/` — one folder per feature: `types.rs` what is stored and what goes in and out,
+  `routes.rs` the handlers, `tests.rs` over HTTP on a real etcd.
+- `rust/crates/atlasd/` — settings, logs, start-up, the routes put together. Uses features and platform.
 - `docs/specs/` — what is to be built, as examples of done. Approved by merging.
 - `docs/features/` — the feature map: where each feature is and what must be true.
 - `docs/plan/v1.md` — what v1 is. `docs/plan/product-map.md` — all its features, in the order of building. The rest of `docs/plan/`: see Traps.
@@ -30,6 +53,17 @@ own control plane over engines that already exist, such as QEMU/KVM. There is no
 2. Every spec has checkable examples, an answer for each risk and no open question (`scripts/spec.sh check`).
 3. `.git/info/private-words`, if this machine has one, lists words that must not be committed. The
    pre-commit hook fails on them.
+4. Rust: no `unwrap`, `panic!`, indexing or `unsafe` outside tests; functions up to 60 lines.
+5. The shape above, a caller on every handler, etcd only in platform, no helper written twice:
+   `rust/crates/architecture/`.
+6. Every endpoint is attacked by `platform::testing::sweep`, a new one too: no key, a viewer, another project, a
+   missing field, bodies that do not fit, a list that costs more with more records.
+
+**When a rule is wrong for one case**, first do what its message says. If that cannot work, write why at the line and
+go on; the pull request then waits for a person (`scripts/merge-lane.sh`). Never add the `owner-approved` label yourself.
+A message that ends in `[rule]`: `// shape-allow <rule>: <why>` on the line above. A lint:
+`#[expect(clippy::…, reason = "…")]`. `unsafe`: no comment lifts it; it goes in a small crate of its own, which the
+owner allows in `rust/crates/architecture/tests/crates.rs`.
 
 ## Conventions
 

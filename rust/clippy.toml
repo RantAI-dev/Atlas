@@ -1,0 +1,11 @@
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-print-in-tests = true
+too-many-lines-threshold = 60
+excessive-nesting-threshold = 5
+disallowed-methods = [
+  { path = "std::env::var", reason = "Settings are read once, in crates/atlasd/src/config.rs. Add a field to Config and pass the value down." },
+  { path = "chrono::Utc::now", reason = "Use state.clock.now(), so that a test can let time pass." },
+]

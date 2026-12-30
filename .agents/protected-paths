@@ -12,6 +12,11 @@
 ^\.github/
 ^\.githooks/
 ^tests/contract/
+^scripts/(get-tools|dev-etcd|audit-deps)\.sh$
+^rust/(Cargo|clippy|rust-toolchain)\.toml$
+^rust/crates/architecture/
+^rust/crates/features/tests/
+^rust/crates/platform/src/testing/sweep
 # Add this repo's own: migrations already applied, lint and type-check configs, the lockfile.
 # Add ^docs/features/ if every change to what a flow must show should have the owner's sign-off.
 # ^migrations/

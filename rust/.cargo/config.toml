@@ -1,0 +1,4 @@
+# etcd-client compiles its protocol when it is built and needs protoc for that. scripts/get-tools.sh puts
+# this pinned one there. A PROTOC in the environment wins.
+[env]
+PROTOC = { value = "../.tools/protoc/bin/protoc", relative = true }

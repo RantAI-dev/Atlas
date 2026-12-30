@@ -27,8 +27,18 @@ BUDGET_STAGED="${CHECK_BUDGET_STAGED:-15}"
 # start with, later one crate or package group each, so a change rebuilds and tests only its part.
 # For each name in PARTS define <name>_paths (an extended regex over repository paths), <name>_full
 # and <name>_fast. Delete the parts this repo does not have.
-# None yet: there is no product code. Add a part with the first crate or package.
-PARTS=()
+rust_paths='^rust/'
+rust_full() {
+  scripts/get-tools.sh || return 1
+  ATLAS_ETCD_ENDPOINTS="$(scripts/dev-etcd.sh)" || return 1
+  export ATLAS_ETCD_ENDPOINTS
+  # Clippy twice: with the tests, and the service as it ships, without what only tests have.
+  (cd rust && cargo fmt --check && cargo clippy --locked --workspace --all-targets -- -D warnings \
+    && cargo clippy --locked -p atlasd -- -D warnings && cargo test --locked --workspace)
+}
+rust_fast() { (cd rust && cargo fmt --check); }
+
+PARTS=(rust)
 
 # A changed file here can affect every part, so --changed runs all of them.
 ALL_PATHS='^scripts/|^\.github/|^\.agents/|^\.githooks/|^\.env\.example$|(^|/)Dockerfile|^compose|^migrations/'

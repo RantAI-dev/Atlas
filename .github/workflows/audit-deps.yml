@@ -1,0 +1,20 @@
+name: audit-deps
+on:
+  schedule:
+    - cron: "0 20 * * *"
+  pull_request:
+    paths: ["**/Cargo.lock"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2
+        with: { tool: cargo-audit }
+      - run: scripts/audit-deps.sh
