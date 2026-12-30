@@ -15,41 +15,59 @@ Start VMs with the server	1
 Command line, MCP server and public API	1
 Local accounts and API keys	1
 OIDC, LDAP and Active Directory	2
+Two-factor sign-in for local accounts and LDAP	2
 Projects, roles, quotas	2
 VLAN, bridge to the office network	3
 Private networks, addresses, routing out	3
 Several network cards for a VM	3
+Limit on the network speed of a VM	3
 Installer, also without internet	4
 Check of the hardware before installing	4
 The company's own certificate for the console	4
+Survive a failed disk in one server, and replace the disk	4
+Encryption of the server's disks, chosen when installing	4
+Two network cables of the server used as one	4
 Dashboard	5
 Health and usage of the server and its disks	5
 Alerts by email or webhook	5
 Sandbox: commands, files, ports, E2B SDK	6
+Interactive terminal in a sandbox	6
+A sandbox port closed with a token, on the company's own domain	6
+Labels on sandboxes, and a list filtered by them	6
+CPU and memory chosen for each sandbox	6
+Limit on how many sandboxes a project runs at once	6
 Sandbox templates from a container image	7
 Sandbox pause, resume, snapshot, fork, rollback	8
 Sandbox rules for outgoing traffic, hidden secrets	9
+A sandbox reaches chosen VMs and private networks	9
 Volumes for sandboxes	7
 MCP servers inside a sandbox	7
+Code in a sandbox with variables that stay, and charts	7
 Sandbox logs and numbers	6
 Lifetime of a sandbox, removed by itself	6
 Several disks; add, grow and remove while on	10
 Snapshots of a VM	10
+Snapshots on a schedule	10
 Put an ISO in an existing VM, choose what starts first	10
 Limits on disk speed	10
 VM templates	11
 Clone a VM, linked or full	11
 A user's own cloud-init data	11
 Make many VMs in one request	11
+Act on several VMs at once	11
+Notes on a VM, protection against deletion	11
 Text terminal and serial console	12
 Guest agent: address, memory, disks inside	12
 Reset a forgotten password or SSH key of a VM	12
+Start order: a VM waits until another one answers	12
 Windows Server with drivers	13
+Secure Boot and a virtual TPM	13
 Import VMDK, OVA, qcow2	14
 Download a VM to take it elsewhere	14
 Scheduled backup to S3 or NFS, kept by rules	15
 Encrypted and incremental backup	15
 Restore, and trying a restore	15
+Backups that nobody can change or delete for a time	15
 Backup and restore of Atlas itself	15
 NFS and iSCSI storage the company owns	16
 Firewall rules, security groups	17
@@ -57,14 +75,18 @@ Publish a port; an office address for a VM	17
 GPU passthrough	18
 NFS shares for users	19
 S3 buckets	19
+A bucket as a folder in a sandbox	19
 Audit log on the screen, export	20
+Audit and logs sent to a syslog server or SIEM	20
 Usage for each division	20
 Webhooks	21
 Terraform provider	21
 Prometheus metrics	21
 Update with a way back	22
+Update without internet	22
 Report for support	22
 Join and remove a server	23
+Private networks that reach over several servers	23
 Replicated storage	24
 High availability restart with fencing	25
 Two servers with a witness	26
@@ -80,28 +102,38 @@ Rolling update of a cluster	33
 One console over several clusters	34
 Moving a VM to another cluster	35
 Replication to another site, failover, practice	36
-Import straight from vCenter or ESXi	later	Disk files cover the first customers; the owner chose import from files
+Import straight from vCenter or ESXi	later	First to be added after import from files: the platforms we compared with all have it
 Import from a physical server	later	Rare, and it needs access to the machine
 SAML	later	The owner chose OIDC, LDAP and Active Directory
 SMB storage and shares	later	NFS and iSCSI first
-Windows 11	later	Needs a virtual TPM and Secure Boot
+Fibre Channel and NVMe over the network	later	Rare in the first customers; NFS and iSCSI first
+Windows 11	later	Secure Boot and the TPM come with Windows Server; Windows 11 itself still has to be tested and vouched for
 Restore of a single file	later	After whole VMs are restored reliably
 Catalogue of ready-made applications	later	Templates cover a company's own
 Sharing one GPU between VMs	later	The owner chose whole GPUs
 Live migration between clusters	later	The owner chose a cold move
 Change of CPU and memory while on	later	Until then a VM is shut down for it
+Put a VM to sleep on disk, snapshot with its memory	later	A VM is shut down meanwhile; sandboxes have it in feature 8
+Promise more memory than there is	later	The owner accepted that memory is never promised twice; it makes a full server predictable
+Tie a VM to CPU cores, reserve or favour CPU	later	For databases and telecoms; every VM gets an equal share until then
+Memory encrypted against the server itself	later	The company owns the server; needs certain CPUs
 Requests that need somebody's approval	later	Quotas come first
 VPN between sites and private networks	later	Company firewalls do this today
 Running VMs inside a VM	later	It widens what a VM can attack; needs its own decision
+Docker inside a sandbox	later	Check it on the engine's guest kernel in the interview of Sandbox templates
 Other PCI and USB devices, licence dongles	later	Whole GPUs first, with the same mechanism
-Two-factor sign-in for local accounts	later	Companies have it in their OIDC provider
-Encryption of disks at rest	later	Can be done below Atlas, on the server's disks
 IPv6	later	Raised again in the interview of Networks
-Start and stop on a schedule, start order	later	Scripts with the command line can do it meanwhile
+Start and stop on a schedule	later	A script with the command line can do it meanwhile
+Switch off servers that are not needed	later	Only pays off with many servers
+Console in Indonesian and other languages	later	English first; the texts are kept apart from the screens so that it can be added
 Sandboxes with a desktop, for agents that use a screen	later	After commands, files and ports work
+GPU in a sandbox	later	CubeSandbox has it on its roadmap; whole GPUs for VMs first
+SSH into a sandbox, for an editor on a laptop	later	The terminal and the files come first
 Folders for VMs	no	Projects and tags do this
 Container and function products	no	A sandbox or a Service covers the main need
 Kubernetes clusters as a product	no	Atlas works without Kubernetes; a user can install one in VMs
 Prices and invoices	no	Usage is exported to what the company has
 Virtual desktops	no	Another product, with its own protocol and licences
 Mobile app	no	The console works on a phone
+Sandboxes that run Windows or macOS	no	The engine runs Linux; a Windows VM is there for the rest
+Ready sandboxes kept waiting	no	A sandbox starts from a snapshot, so there is nothing to keep waiting

@@ -1,6 +1,7 @@
 # Product map: everything Atlas should have
 
-Accepted by the owner on 30 December 2026, with sandboxes before the features that replace an old platform. The
+Accepted by the owner on 30 December 2026, with sandboxes before the features that replace an old platform, and
+widened the same day after a [comparison with others](benchmark.md). The
 decisions behind it are in [v1.md](v1.md). `scripts/product-map.sh check` keeps the numbers right, and
 [coverage.tsv](coverage.tsv) says for each thing that other platforms offer whether it is in, later or not planned.
 
@@ -34,30 +35,30 @@ Four waves. After each one there is something to show and try.
 | # | Feature | Area | What a user can do after it |
 |---|---|---|---|
 | 1 | Run a VM | Virtual machines | Create, open the screen, change, stop, delete and recover a Linux VM; see its CPU, memory, disk and network graphs; tag it |
-| 2 | Sign in and projects | Organisation and access | OIDC, LDAP and Active Directory, projects, roles, quotas, API keys |
-| 3 | Networks | Networks | Company VLAN and private networks, several network cards for a VM, addresses given out by Atlas |
-| 4 | Install | Operations | From the ISO or on Debian and Ubuntu, also without internet, with a check of the machine first |
+| 2 | Sign in and projects | Organisation and access | OIDC, LDAP and Active Directory, a second factor, projects, roles, quotas, API keys |
+| 3 | Networks | Networks | Company VLAN and private networks, several network cards for a VM, addresses given out by Atlas, a limit on a VM's speed |
+| 4 | Install | Operations | From the ISO or on Debian and Ubuntu, also without internet, with a check of the machine first; mirrored disks, so that one may fail; encrypted if wanted |
 | 5 | Monitoring and alerts | Operations | A dashboard, the health of the server and its disks, a warning by email or webhook before something fills up |
 
 **Wave B: sandboxes for AI agents**
 
 | # | Feature | Area | What a user can do after it |
 |---|---|---|---|
-| 6 | Run a sandbox | AI sandboxes | Start one with the E2B SDK, run commands, use files, open a port, see it in the console |
-| 7 | Sandbox templates | AI sandboxes | Build one from a container image, with versions and build logs |
+| 6 | Run a sandbox | AI sandboxes | Start one with the E2B SDK, run commands, use files and a terminal, open a port to everybody or only with a token, see and filter them in the console |
+| 7 | Sandbox templates | AI sandboxes | Build one from a container image, with versions and build logs; one that keeps variables between runs and draws charts |
 | 8 | Pause, snapshot and fork | AI sandboxes | Sleep when idle and wake on a request; copy a running state; go back to an earlier one |
-| 9 | What a sandbox may reach | AI sandboxes | An allow list of sites, a log of what was refused, and secrets that are used without being seen inside |
+| 9 | What a sandbox may reach | AI sandboxes | An allow list of sites, a log of what was refused, secrets that are used without being seen inside, and a way to chosen VMs |
 
 **Wave C: replace the old platform**
 
 | # | Feature | Area | What a user can do after it |
 |---|---|---|---|
-| 10 | Disks and snapshots | Storage | Add, grow, detach and move disks, also while the VM runs; go back to a snapshot |
-| 11 | Templates and clones | Virtual machines | Turn a VM into a template; make many VMs from it |
-| 12 | Terminal and guest agent | Virtual machines | A text terminal in the browser; the VM's address and real memory use; copies that are consistent |
-| 13 | Windows Server | Virtual machines | Install it from its ISO without hunting for drivers |
+| 10 | Disks and snapshots | Storage | Add, grow, detach and move disks, also while the VM runs; snapshots by hand or on a schedule, and back |
+| 11 | Templates and clones | Virtual machines | Turn a VM into a template; make many VMs from it; act on several at once; protect one from deletion |
+| 12 | Terminal and guest agent | Virtual machines | A text terminal in the browser; the VM's address and real memory use; copies that are consistent; a VM that waits for another at the start |
+| 13 | Windows Server | Virtual machines | Install it from its ISO without hunting for drivers, with Secure Boot and a TPM |
 | 14 | Import a VM | Moving in | Upload a VMDK, OVA or qcow2 and start it; download a VM to take it elsewhere |
-| 15 | Backup and restore | Protection | A schedule, a target on S3 or NFS, and a restore that has been tried; the same for Atlas itself |
+| 15 | Backup and restore | Protection | A schedule, a target on S3 or NFS, copies that nobody can delete for a time, and a restore that has been tried; the same for Atlas itself |
 | 16 | External storage | Storage | Use the NFS or iSCSI storage the company already owns |
 | 17 | Firewall and a way in | Networks | Rules for each VM or group; publish a port or give a VM an office address |
 
@@ -67,9 +68,9 @@ Four waves. After each one there is something to show and try.
 |---|---|---|---|
 | 18 | GPU for a VM | GPU and model serving | See the GPUs, give whole ones to a VM, count them in the quota |
 | 19 | File shares and buckets | Storage | An NFS share and an S3 bucket for a project, with a size limit |
-| 20 | Audit log and usage | Organisation and access | Who did what, with export; what each division uses in a month |
+| 20 | Audit log and usage | Organisation and access | Who did what, with export and to a syslog server; what each division uses in a month |
 | 21 | Integrations | Integrations | Webhooks, a Terraform provider, metrics for Prometheus |
-| 22 | Update Atlas | Operations | One button or command, and a way back |
+| 22 | Update Atlas | Operations | One button or command, also without internet, and a way back |
 
 Activity is recorded and access is checked from feature 1. Features 2 and 20 add the screens and the outside
 systems, not the checking.
@@ -78,7 +79,7 @@ systems, not the checking.
 
 | # | Feature | Area | What a user can do after it |
 |---|---|---|---|
-| 23 | Add a server | Cluster | Join a server, see it in the console, remove it safely |
+| 23 | Add a server | Cluster | Join a server, see it in the console, remove it safely; private networks reach over both |
 | 24 | Storage on several servers | Storage | Lose a disk or a server without losing data |
 | 25 | Restart elsewhere | Cluster | A VM comes back on another server after its own died, once that server is confirmed off |
 | 26 | Two servers and a witness | Cluster | The same with only two servers |
@@ -110,27 +111,10 @@ the main need. Billing with prices: Atlas exports usage. Virtual desktops. An in
 
 ## Compared with others
 
-Only what the page linked below says itself. "Not named" means that page is silent, not that the product lacks it.
+[benchmark.md](benchmark.md) compares this map with Proxmox VE, VMware, Nutanix, XCP-ng with Xen Orchestra and
+Harvester, and the sandboxes with E2B, Daytona, Modal, Vercel and CubeSandbox, with its sources and what we could not read.
+No whole feature was missing. Parts were, and the lines above now hold them.
 
-| Area | Proxmox VE | Nutanix | Xen Orchestra | Harvester | CubeSandbox |
-|---|---|---|---|---|---|
-| VMs and live migration | yes | yes, migration to AHV | yes, live migration on XCP-ng's page | yes | sandboxes only |
-| Storage | local, NFS, iSCSI, SMB, Ceph | block, files, objects | storage is managed there | volumes, moved while in use | volumes |
-| Networks | VLAN, VXLAN, EVPN, firewall | secure networking | networks are managed there | not named | rules for each sandbox |
-| High availability | yes | not named for VMs | not named | not named | recovery after a server fails |
-| Backup | yes, with single-file restore | recovery is in the menu only | S3, NFS, SMB, Azure; replication | S3, NFS; scheduled | not named |
-| Sign-in | LDAP, AD, OIDC | roles | users, groups, roles | not named | not checked |
-| AI sandboxes | not named | not named | not named | not named | yes |
-
-Two things follow. Most areas of this map are ordinary for a platform of this kind, so a customer who compares
-will miss any that is absent. And none of the pages we read names sandboxes for AI agents, although Nutanix has
-"Agentic AI" in its menu, which we did not open. If that holds, sandboxes are what sets Atlas apart, and that is
-why they are wave B and not the end. It is a reading of public pages, not market research.
-
-Sources, read on 30 December 2026:
-[Proxmox VE features](https://www.proxmox.com/en/products/proxmox-virtual-environment/features),
-[Nutanix Cloud Platform](https://www.nutanix.com/products/cloud-platform),
-[XCP-ng](https://xcp-ng.org/), [Xen Orchestra](https://docs.xen-orchestra.com/),
-[Harvester overview](https://docs.harvesterhci.io/v1.9/) and
-[backup](https://docs.harvesterhci.io/v1.9/vm/backup-restore/) (search extracts, not the whole pages),
-[CubeSandbox](https://github.com/TencentCloud/CubeSandbox) at the copy beside this repository.
+What we found nowhere else is the combination: VMs, sandboxes that work with the E2B SDK, and storage, on one server of
+your own and without Kubernetes. A sandbox or an MCP server alone does not set Atlas apart: others have one or have
+announced one. That is a reason to keep wave B early.
