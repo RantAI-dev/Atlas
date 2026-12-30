@@ -33,10 +33,10 @@ async fn main() -> ExitCode {
 
 async fn run() -> Result<(), Box<dyn Error>> {
     let config = Config::from_env()?;
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = std::env::args().collect();
     match args.as_slice() {
-        [] => serve(config).await,
-        [command, role, name] if command == "key" => {
+        [_] => serve(config).await,
+        [_, command, role, name] if command == "key" => {
             let key = new_key(&config, role, name).await?;
             writeln!(std::io::stdout(), "{key}")?;
             Ok(())
