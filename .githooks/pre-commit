@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Fast checks only. The full gate is scripts/check.sh, run before handoff and again in CI.
+set -e
+# Words this machine must keep out of the repository, one regex per line. The list itself is never committed.
+words="$(git rev-parse --git-common-dir)/info/private-words"
+if [ -s "$words" ] && git diff --cached -U0 | grep "^+" | grep -iEf "$words" >&2; then
+  echo "pre-commit: the lines above hold a word from $words. Take it out." >&2; exit 1
+fi
+exec scripts/check.sh --staged

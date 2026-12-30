@@ -1,0 +1,16 @@
+# The owner signs off on what defines "done" and "allowed". Keep in step with .agents/protected-paths.
+# Lean team: the designer approves /docs/specs/*/ and may not approve what they wrote. Put their name there once it is decided.
+/.agents/protected-paths   @kleopasevan
+/scripts/check.sh          @kleopasevan
+/scripts/guard-diff.sh     @kleopasevan
+/scripts/merge-lane.sh     @kleopasevan
+/.agents/risky-paths       @kleopasevan
+/.github/                  @kleopasevan
+/tests/contract/           @kleopasevan
+# Approving a spec: somebody who did not write it. The images beside it: design. A later line wins.
+/docs/specs/               @kleopasevan
+/docs/specs/*/             @kleopasevan
+/docs/features/            @kleopasevan
+/.agents/team              @kleopasevan
+/scripts/verify.sh         @kleopasevan
+/AGENTS.md                 @kleopasevan
