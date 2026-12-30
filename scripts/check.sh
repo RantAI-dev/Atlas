@@ -38,7 +38,27 @@ rust_full() {
 }
 rust_fast() { (cd rust && cargo fmt --check); }
 
-PARTS=(rust)
+# Runs commands side by side, and prints the output of each one that failed.
+together() {
+  local logs status=0 i pids=(); logs="$(mktemp -d)"
+  for i in $(seq $#); do (eval "${!i}") >"$logs/$i" 2>&1 & pids+=($!); done
+  for i in $(seq $#); do wait "${pids[i-1]}" || { cat "$logs/$i"; status=1; }; done
+  rm -rf "$logs"; return "$status"
+}
+
+web_paths='^web/|^verify/'
+web_full() {
+  (cd web && bun install --frozen-lockfile && together 'bun run typecheck' 'bun run typecheck:example' 'bun run lint' \
+    'bun run boundaries' 'bun run unused' 'bun run test' 'bun run build && bun run size')
+}
+web_fast() { (cd web && node_modules/.bin/biome check --staged --no-errors-on-unmatched); }
+
+# The console's types are the service's types, and no block of code is written twice.
+shared_paths='^rust/|^web/'
+shared_full() { (cd web && bun install --frozen-lockfile) && scripts/gen-api.sh --check && scripts/duplicates.sh; }
+shared_fast() { :; }
+
+PARTS=(rust web shared)
 
 # A changed file here can affect every part, so --changed runs all of them.
 ALL_PATHS='^scripts/|^\.github/|^\.agents/|^\.githooks/|^\.env\.example$|(^|/)Dockerfile|^compose|^migrations/'

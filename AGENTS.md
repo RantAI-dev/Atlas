@@ -6,8 +6,9 @@ own control plane over engines that already exist, such as QEMU/KVM. The foundat
 
 ## Add a feature
 
-A spec comes first (see Roles). Then **do not start from an empty file**: `rust/crates/platform/tests/notes/` is the
-example. Copy it to `rust/crates/features/src/<plural>/`, add it to `features/src/lib.rs`, and copy how it does things:
+A spec comes first (see Roles). Then **do not start from an empty file**: two folders are the example,
+and they are one feature. **The service**: copy `rust/crates/platform/tests/notes/` to `rust/crates/features/src/<plural>/`,
+add it to `features/src/lib.rs`, and copy how it does things:
 
 | You need | Use, and do not write your own |
 |---|---|
@@ -21,6 +22,22 @@ example. Copy it to `rust/crates/features/src/<plural>/`, add it to `features/sr
 | The time | `state.clock.now()`. A test lets it pass with `app.state.clock.advance(…)` |
 | A rule two callers can race for | Test it with `post_at_once` |
 
+Then `scripts/gen-api.sh`: it writes the types the console uses. **The console**: copy `web/src/example/notes/` to
+`web/src/features/<plural>/`, take `api` and `Schema` from `../../contracts/client`, and add its `nav` and `routes` to
+`web/src/app/router.tsx`. How it looks and which words it uses: the images in the spec, then `web/DESIGN.md`.
+
+| You need | Use, and do not write your own |
+|---|---|
+| A screen | `Screen` with `title`, `parent` and `actions`. One `primary` action |
+| A list | `usePages` in `queries.ts`, shown with `PagedTable`. It has the loading, empty, failed and "more" states |
+| One thing | `useQuery` in `queries.ts`, shown with `Loaded` and `Facts` |
+| A form | `Form` with `action={mutation}`. Errors of the server appear at their field by themselves |
+| A change without a form | `Button` with `isBusy={mutation.isPending}`, and one `ActionError` for all of them |
+| Fresh data after a change | `onSuccess: () => client.invalidateQueries({ queryKey: [KEY] })` in the mutation |
+| A test | `openPage(feature, "/address", { "GET /v1/…": page([…]) })`, then `press` and `fill` |
+| A flow in the browser | `verify/<name>.spec.ts`, with `look(page, info, "state")` in every state: both themes, contrast, names |
+| A part that is not there | Add it to `web/src/ui/`, with every state, and a line in `web/DESIGN.md` |
+
 ## Commands
 
 | What | Command |
@@ -30,6 +47,8 @@ example. Copy it to `rust/crates/features/src/<plural>/`, add it to `features/sr
 | Only the parts your change can affect, while iterating | `scripts/check.sh --changed` (budget: 2 minutes) |
 | One feature's tests | `cd rust && ATLAS_ETCD_ENDPOINTS=$(../scripts/dev-etcd.sh) cargo test -p features <name>` |
 | Run the service here | `cd rust && export ATLAS_ETCD_ENDPOINTS=$(../scripts/dev-etcd.sh)`, then `cargo run -p atlasd`. A key for it: `cargo run -p atlasd key admin me` |
+| The console and the service here | `scripts/dev.sh`, or `scripts/dev.sh example` for the example feature |
+| One screen's tests | `cd web && bun test <name>` |
 | Does it work when the product runs | `scripts/verify.sh` (drives the flows, keeps evidence in `.evidence/`) |
 | What "done" means for a feature | `scripts/spec.sh list` · `scripts/spec.sh examples <slug>` · `scripts/feature-map.sh list` |
 | Every feature Atlas will have, in order | `scripts/product-map.sh list` |
@@ -40,6 +59,9 @@ example. Copy it to `rust/crates/features/src/<plural>/`, add it to `features/sr
 - `rust/crates/features/src/<name>/` — one folder per feature: `types.rs` what is stored and what goes in and out,
   `routes.rs` the handlers, `tests.rs` over HTTP on a real etcd.
 - `rust/crates/atlasd/` — settings, logs, start-up, the routes put together. Uses features and platform.
+- `web/src/` — the console. A folder uses only the ones before it: `contracts/` the typed API, `lib/`, `ui/` every part of
+  a screen, `features/<name>/`, `app/` colours, menu and routes. `example/` is the feature to copy, and never shipped.
+- `verify/` — the flows in a browser. Until there is a feature they drive the example.
 - `docs/specs/` — what is to be built, as examples of done. Approved by merging.
 - `docs/features/` — the feature map: where each feature is and what must be true.
 - `docs/plan/v1.md` — what v1 is. `docs/plan/product-map.md` — all its features, in the order of building. The rest of `docs/plan/`: see Traps.

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/app/main.tsx",
+    "src/example/main.tsx",
+    "src/ui/index.ts",
+    "src/contracts/client.ts",
+    "src/**/*.test.{ts,tsx}",
+    "scripts/*.ts"
+  ],
+  "project": ["src/**/*.{ts,tsx,css}", "scripts/**/*.ts"],
+  "ignore": ["src/**/api.gen.ts"],
+  "ignoreDependencies": ["@axe-core/playwright", "@playwright/test", "jscpd", "openapi-typescript"]
+}

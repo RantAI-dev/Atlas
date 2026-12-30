@@ -10,3 +10,4 @@ __pycache__/
 .evidence/
 .t3/
 .tools/
+dist-example/

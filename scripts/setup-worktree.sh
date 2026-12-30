@@ -16,9 +16,8 @@ done
 scripts/get-tools.sh
 
 # A stale lockfile must fail here, not be rewritten by an agent halfway through a task.
-[ -f bun.lock ]        && bun install --frozen-lockfile
-[ -f pnpm-lock.yaml ]  && pnpm install --frozen-lockfile
-[ -f uv.lock ]         && uv sync --frozen
+if command -v bun >/dev/null; then (cd web && bun install --frozen-lockfile)
+else echo "setup: no bun here, so web/ is not ready. Install it: https://bun.sh"; fi
 [ -f rust/Cargo.toml ] && (cd rust && cargo fetch --locked)
 
 echo "setup: ready"

@@ -2,6 +2,7 @@
 //!
 //! ```text
 //! atlasd                      serve
+//! atlasd openapi              print what the API offers
 //! atlasd key <role> <name>    make an API key and print it; the role is viewer, developer or admin
 //! ```
 
@@ -26,11 +27,12 @@ async fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
     let command = match args.as_slice() {
         [_] => Command::Serve,
+        [_, command] if command == "openapi" => Command::OpenApi,
         [_, command, role, name] if command == "key" => Command::Key { role, name },
         _ => {
             writeln!(
                 std::io::stderr(),
-                "usage: atlasd [key <viewer|developer|admin> <name>]"
+                "usage: atlasd [openapi | key <viewer|developer|admin> <name>]"
             )
             .ok();
             return ExitCode::from(2);
@@ -46,19 +48,18 @@ async fn main() -> ExitCode {
 
 enum Command<'a> {
     Serve,
+    OpenApi,
     Key { role: &'a str, name: &'a str },
 }
 
 async fn run(command: Command<'_>) -> Result<(), Box<dyn Error>> {
-    let config = Config::from_env()?;
-    match command {
-        Command::Serve => serve(config).await,
-        Command::Key { role, name } => {
-            let key = new_key(&config, role, name).await?;
-            writeln!(std::io::stdout(), "{key}")?;
-            Ok(())
-        }
-    }
+    let text = match command {
+        Command::Serve => return serve(Config::from_env()?).await,
+        Command::OpenApi => app::description().to_pretty_json()?,
+        Command::Key { role, name } => new_key(&Config::from_env()?, role, name).await?,
+    };
+    writeln!(std::io::stdout(), "{text}")?;
+    Ok(())
 }
 
 async fn serve(config: Config) -> Result<(), Box<dyn Error>> {

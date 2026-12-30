@@ -6,7 +6,13 @@ use axum::routing::get;
 use axum::{Json, Router};
 use platform::{AppError, AppState, ErrorCode, around_request};
 use serde::Serialize;
+use utoipa::OpenApi as _;
+use utoipa::openapi::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
+
+#[derive(utoipa::OpenApi)]
+#[openapi(info(title = "Atlas"), components(schemas(platform::ErrorBody)))]
+struct Description;
 
 #[derive(Serialize)]
 struct Health {
@@ -18,6 +24,13 @@ const OK: Json<Health> = Json(Health { status: "ok" });
 /// Every route of the service.
 pub(crate) fn router(state: AppState) -> Router {
     with_features(features::router(), state)
+}
+
+/// What the API offers, for the console's types.
+pub(crate) fn description() -> OpenApi {
+    OpenApiRouter::with_openapi(Description::openapi())
+        .merge(features::router())
+        .into_openapi()
 }
 
 fn with_features(features: OpenApiRouter<AppState>, state: AppState) -> Router {

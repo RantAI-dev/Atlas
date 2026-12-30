@@ -29,3 +29,4 @@ Status values: `accepted` (decided by the owner), `proposed` (recommended by the
 | [0021](0021-direct-ldap-sign-in.md) | LDAP and Active Directory as a second way to sign in | accepted |
 | [0022](0022-one-api-console-cli-mcp.md) | One public API behind the console, the command line and MCP | accepted |
 | [0023](0023-code-layout-features-over-platform.md) | Features as folders over one platform crate; records as JSON in etcd | accepted by merging it |
+| [0024](0024-console-foundation.md) | The console's foundation: one example feature, parts that cannot be used wrongly | accepted by merging it |
