@@ -26,6 +26,20 @@ test("a feature in the shape of the example passes", async () => {
   expect(await check(good)).toEqual({ isOk: true, said: "" });
 });
 
+test("ordinary code that only looks like a mistake passes", async () => {
+  const text = [
+    'import * as format from "./format-client";',
+    'const verbs = { fetch: 1, useEffect: 2 }; const verb = "fetch"; cache.fetch("k");',
+    "const a = <p className={`text-body $" + '{isOn ? "text-bad" : ""}`} />;',
+    'const a = <p className={isOn ? "text-bad" : "text-ok"} />;',
+    'const a = <VmTable title="state-[0]" />; const key = "disk-[0]";',
+    "refetch();",
+  ].join("\n");
+  const router = 'import { vms } from "../features/vms/index";';
+  const files = { ...good, "features/vms/Fine.tsx": text, "app/router.tsx": router };
+  expect(await check(files)).toEqual({ isOk: true, said: "" });
+});
+
 test("each way around the shape is found, at its line", async () => {
   const wrong: [rule: string, line: string][] = [
     ["effect", "useEffect(run);"],
@@ -47,6 +61,7 @@ test("each way around the shape is found, at its line", async () => {
     ["own-look", 'const a = <p className="text-[13px]" />;'],
     ["own-look", 'const a = <p className={"bg-" + color} />;'],
     ["own-look", "const a = <p className={`bg-$" + "{color}`} />;"],
+    ["own-look", "const a = <p className={`text-body $" + '{isOn ? "p-[3px]" : ""}`} />;'],
     ["own-look", 'const looks = { hot: "bg-[#ff0000]" };'],
   ];
   const text = wrong.map(([, line]) => line).join("\n");

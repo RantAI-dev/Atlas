@@ -42,12 +42,17 @@ function toApiError(body: unknown): ApiError {
   if (typeof code !== "string" || typeof message !== "string") {
     return new ApiError("unavailable", "Atlas is not available right now. Try again in a moment.");
   }
-  const fields: Record<string, string> = {};
+  const fields = new Map<string, string>();
   for (const one of Array.isArray(errors) ? errors.map(partsOf) : []) {
     const name = String(one.field ?? "").replace(/^\//, "");
-    fields[name] = [fields[name], one.message].filter(Boolean).join(" ");
+    fields.set(name, [fields.get(name), one.message].filter(Boolean).join(" "));
   }
-  return new ApiError(code, message, fields, typeof requestId === "string" ? requestId : undefined);
+  return new ApiError(
+    code,
+    message,
+    Object.fromEntries(fields),
+    typeof requestId === "string" ? requestId : undefined,
+  );
 }
 
 function partsOf(value: unknown): Record<string, unknown> {

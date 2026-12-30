@@ -31,13 +31,42 @@ const NETWORK = /^(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon)$/;
 // Text and its order. What a reader can press, type in or read as a table comes from ui/.
 const PLAIN = "br code div em h2 h3 kbd li ol p pre section span strong ul".split(" ");
 
-/** Names, also in quotes, so that `React.useEffect` and `React["useEffect"]` are the same. */
-const nameOf = (node: ts.Node) =>
-  ts.isIdentifier(node) || ts.isStringLiteral(node) ? node.text : undefined;
+/**
+ * The name a node uses: `useEffect`, `React.useEffect` or `React["useEffect"]`. The key of an object, a
+ * text, and a method of something of our own (`cache.fetch`) are not a use.
+ */
+function usedName(node: ts.Node, owners?: RegExp): string | undefined {
+  const { parent } = node;
+  if (ts.isStringLiteral(node)) return ts.isElementAccessExpression(parent) ? node.text : undefined;
+  if (!ts.isIdentifier(node)) return undefined;
+  const isKey =
+    (ts.isPropertyAssignment(parent) || ts.isPropertySignature(parent)) && parent.name === node;
+  const isMember = ts.isPropertyAccessExpression(parent) && parent.name === node;
+  if (isKey || (isMember && owners !== undefined && !owners.test(parent.expression.getText()))) {
+    return undefined;
+  }
+  return node.text;
+}
+
+/** A class name is whole when only spaces join it to its neighbours: `text-body ${isOn ? "text-bad" : ""}`. */
+function isPutTogether(node: ts.Node): boolean {
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken)
+    return true;
+  if (ts.isTemplateExpression(node)) {
+    const texts = [node.head.text, ...node.templateSpans.map((span) => span.literal.text)];
+    const isWhole = texts.every(
+      (text, index) =>
+        (index === 0 || /^(\s|$)/.test(text)) &&
+        (index === texts.length - 1 || /(^|\s)$/.test(text)),
+    );
+    if (!isWhole) return true;
+  }
+  return ts.forEachChild(node, isPutTogether) ?? false;
+}
 
 /** What no file outside contracts/ may do. */
 function judgeNetwork(node: ts.Node, report: Report) {
-  if (NETWORK.test(nameOf(node) ?? ""))
+  if (NETWORK.test(usedName(node, /^(globalThis|window|self|navigator)$/) ?? ""))
     report(node, "fetch", "calls the network. Use read(api.GET(…)) in the feature's queries.ts.");
 }
 
@@ -46,7 +75,7 @@ function judgeApi(node: ts.Node, report: Report) {
   const name = ts.isImportSpecifier(node) ? (node.propertyName ?? node.name).text : "";
   if (
     name === "api" ||
-    (ts.isNamespaceImport(node) && /client|api/.test(node.parent.parent.getText()))
+    (ts.isNamespaceImport(node) && /contracts\/client"|\.\/api"/.test(node.parent.parent.getText()))
   )
     report(
       node,
@@ -55,9 +84,12 @@ function judgeApi(node: ts.Node, report: Report) {
     );
 }
 
+const OWN_VALUE =
+  /(^|\s)[a-z:-]+-\[(#|[\d.-]+(px|r?em|%|ch|d?v[hw])|(var|calc|oklch|rgb|hsl|color)\()/;
+
 /** What a feature leaves to ui/, app.css and the hooks of queries.ts. */
 function judgeFeature(node: ts.Node, report: Report) {
-  if (EFFECT.test(nameOf(node) ?? "")) {
+  if (EFFECT.test(usedName(node) ?? "")) {
     report(
       node,
       "effect",
@@ -68,7 +100,7 @@ function judgeFeature(node: ts.Node, report: Report) {
     const tag = node.tagName.getText();
     const isOwn = /^[a-z]/.test(tag);
     const acts = node.attributes.properties.some((one) =>
-      /^on[A-Z]/.test(one.name?.getText() ?? ""),
+      /^on[a-z]/i.test(one.name?.getText() ?? ""),
     );
     if (isOwn && (acts || !PLAIN.includes(tag))) {
       report(
@@ -79,11 +111,11 @@ function judgeFeature(node: ts.Node, report: Report) {
     }
   }
   const isStyle = ts.isJsxAttribute(node) && node.name.getText() === "style";
-  const isBuilt =
-    ts.isJsxAttribute(node) &&
-    node.name.getText() === "className" &&
-    /\+|\$\{/.test(node.getText());
-  const isValue = ts.isStringLiteralLike(node) && /[\w)]-\[/.test(node.text);
+  const isClass = ts.isJsxAttribute(node) && node.name.getText() === "className";
+  const isBuilt = isClass && (isPutTogether(node) || /-\[/.test(node.getText()));
+  // Class names that wait in a constant.
+  const isValue =
+    ts.isStringLiteralLike(node) && !ts.isJsxAttribute(node.parent) && OWN_VALUE.test(node.text);
   if (isStyle || isBuilt || isValue) {
     report(
       node,
@@ -202,7 +234,7 @@ for (const [feature, files] of features) {
   const [router, from] = feature.startsWith("example/")
     ? ["example/router.tsx", feature.replace("example/", "./")]
     : ["app/router.tsx", `../features/${feature}`];
-  if (!(await Bun.file(join(src, router)).text()).includes(`from "${from}"`)) {
+  if (!(await Bun.file(join(src, router)).text()).match(`from "${from}(/index)?"`)) {
     problems.push(
       `${folder} is in no menu and has no address. Add its nav and routes to src/${router}.`,
     );

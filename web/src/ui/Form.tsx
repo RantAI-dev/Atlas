@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import type { ApiError } from "../contracts/client";
-import { type Action, useOnce } from "../lib/once";
+import { type Action, sendOnce } from "../lib/once";
 import { Button } from "./Button";
 import { Notice } from "./Notice";
 
@@ -41,7 +41,6 @@ export function Form<Input, Data>(props: Props<Input, Data>) {
   const { action, failed, input, onDone, children } = props;
   const [asked, setAsked] = useState<string[]>();
   const form = useRef<HTMLFormElement>(null);
-  const send = useOnce(action);
   // A failure from before this form was opened is not about it.
   const error = asked === undefined ? null : action.error;
 
@@ -59,7 +58,7 @@ export function Form<Input, Data>(props: Props<Input, Data>) {
       if (value === null) throw new Error(`the form has no field "${name}"`);
       return String(value);
     };
-    send(input(text), onDone);
+    sendOnce(action, input(text), onDone);
   }
 
   const fields = Object.entries(error?.fields ?? {});

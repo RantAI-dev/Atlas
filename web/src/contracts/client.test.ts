@@ -58,5 +58,8 @@ test("two errors of one field are both kept, and odd ones do no harm", async () 
   expect(await send(two)).toMatchObject({ fields: { name: "Too long. No spaces." } });
   for (const odd of ["oops", null, 3])
     expect(await send(odd)).toMatchObject({ code: "a", fields: {} });
+  expect(await send([{ field: "/constructor", message: "No." }])).toMatchObject({
+    fields: { constructor: "No." },
+  });
   expect(await send([{ message: "No field." }, "x"])).toMatchObject({ code: "a" });
 });

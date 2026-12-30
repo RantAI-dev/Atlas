@@ -21,7 +21,11 @@ case "$mode" in
     (cd rust && cargo build --quiet --locked -p atlasd)
     API_KEY="$("$bin/atlasd" key admin dev)"
     ATLAS_LISTEN="$api" "$bin/atlasd" & service=$!
-    trap 'kill "$service" 2>/dev/null' EXIT ;;
+    trap 'kill "$service" 2>/dev/null' EXIT
+    until curl --silent --output /dev/null "$API_URL"; do
+      kill -0 "$service" 2>/dev/null || { echo "dev: the service did not start (its reason is above)." >&2; exit 1; }
+      sleep 0.1
+    done ;;
   example)
     (cd rust && cargo build --quiet --locked -p platform --example notes)
     key_file="$(mktemp)"

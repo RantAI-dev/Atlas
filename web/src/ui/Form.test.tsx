@@ -29,9 +29,13 @@ function VmForm({ save, onDone }: Server) {
   );
 }
 
-function StartButton({ start }: { start: () => Promise<void> }) {
+function StartButtons({ start }: { start: () => Promise<void> }) {
+  const action = useMutation<void, ApiError>({ mutationFn: start });
   return (
-    <ActionButton action={useMutation<void, ApiError>({ mutationFn: start })}>Start</ActionButton>
+    <>
+      <ActionButton action={action}>Start</ActionButton>
+      <ActionButton action={action}>Start again</ActionButton>
+    </>
   );
 }
 
@@ -111,14 +115,23 @@ test("an error about a field the form does not have is still shown", async () =>
   expect(alert.textContent).not.toContain("Taken.");
 });
 
-test("a button that changes something sends once on a double click", async () => {
+test("two clicks at once send once, also on two buttons of the same action", async () => {
   let sent = 0;
   const start = async () => {
     sent += 1;
   };
-  const view = show(<StartButton start={start} />);
-  fireEvent.click(view.getByRole("button"));
-  fireEvent.click(view.getByRole("button"));
-  await waitFor(() => expect(view.getByRole("button").hasAttribute("disabled")).toBe(false));
+  const view = show(<StartButtons start={start} />);
+  const click = (name: string) => fireEvent.click(view.getByRole("button", { name }));
+  click("Start");
+  click("Start");
+  click("Start again");
+  await waitFor(() => expect(sent).toBe(1));
+  await waitFor(() => {
+    for (const button of view.getAllByRole("button")) {
+      expect(button.hasAttribute("disabled")).toBe(false);
+    }
+  });
   expect(sent).toBe(1);
+  click("Start again");
+  await waitFor(() => expect(sent).toBe(2));
 });
