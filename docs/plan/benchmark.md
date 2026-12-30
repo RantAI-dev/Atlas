@@ -105,8 +105,9 @@ is the feature of the [product map](product-map.md), so a plan: nothing of Atlas
    Xen Orchestra has an MCP server, Nutanix has one in preview, VMware has announced agent sandboxes, and Nutanix
    uses NVIDIA's runtime. What we found nowhere is the combination: VMs, sandboxes that work with the E2B SDK, and storage,
    on one server of your own and without Kubernetes. It is a lead that can shrink, so wave B stays early.
-5. **Import from vCenter is the open question for the owner.** Proxmox VE, Nutanix, Xen Orchestra and Harvester all
-   have it. The owner chose disk files first, so it stays `later` until the owner says otherwise.
+5. **Import from vCenter comes right after import from files.** Proxmox VE, Nutanix, Xen Orchestra and Harvester all
+   have it. Files work for every old platform, so they stay first; the owner left the choice to this comparison on
+   30 December 2026.
 6. **The engine we take from CubeSandbox does not cover the whole E2B SDK.** Its own comparison lists what is missing or
    different: reading a sandbox's numbers, listing and stopping commands, and volumes. *Run a sandbox* must say which
    of these Atlas adds.

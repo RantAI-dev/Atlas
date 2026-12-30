@@ -102,7 +102,7 @@ Rolling update of a cluster	33
 One console over several clusters	34
 Moving a VM to another cluster	35
 Replication to another site, failover, practice	36
-Import straight from vCenter or ESXi	later	Disk files cover the first customers; the owner chose import from files
+Import straight from vCenter or ESXi	later	First to be added after import from files: the platforms we compared with all have it
 Import from a physical server	later	Rare, and it needs access to the machine
 SAML	later	The owner chose OIDC, LDAP and Active Directory
 SMB storage and shares	later	NFS and iSCSI first
