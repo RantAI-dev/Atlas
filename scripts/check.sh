@@ -144,6 +144,12 @@ if [ -z "$only" ] || [ "$only" = repo ]; then
     ran+=("features")
   fi
 
+  # The list of features is complete and every spec is a piece of it. Fast, so it also runs before a commit.
+  if [ -x scripts/product-map.sh ]; then
+    if scripts/product-map.sh check >"$log" 2>&1; then echo "check: map ok"; else cat "$log"; failed+=("map"); fi
+    ran+=("map")
+  fi
+
   # The ratchet: counts that may fall but never rise. Skipped in the fast pre-commit mode.
   if [ "$mode" != staged ] && [ -x scripts/ratchet.sh ] && grep -qEv '^[[:space:]]*(#|$)' .agents/ratchet.tsv 2>/dev/null; then
     if scripts/ratchet.sh >"$log" 2>&1; then echo "check: ratchet ok"; else cat "$log"; failed+=("ratchet"); fi

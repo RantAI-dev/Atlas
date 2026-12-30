@@ -12,20 +12,23 @@ own control plane over engines that already exist, such as QEMU/KVM. There is no
 | Only the parts your change can affect, while iterating | `scripts/check.sh --changed` (budget: 2 minutes) |
 | Does it work when the product runs | `scripts/verify.sh` (drives the flows, keeps evidence in `.evidence/`) |
 | What "done" means for a feature | `scripts/spec.sh list` · `scripts/spec.sh examples <slug>` · `scripts/feature-map.sh list` |
+| Every feature Atlas will have, in order | `scripts/product-map.sh list` |
 
 ## Where code lives
 
 - `docs/specs/` — what is to be built, as examples of done. Approved by merging.
 - `docs/features/` — the feature map: where each feature is and what must be true.
-- `docs/plan/v1.md` — what v1 is, its stages and the order of features. The rest of `docs/plan/`: see Traps.
+- `docs/plan/v1.md` — what v1 is. `docs/plan/product-map.md` — all its features, in the order of building. The rest of `docs/plan/`: see Traps.
 - `CubeSandbox/` is somebody else's code, read for reference. It is not part of this repository.
 
 ## Rules the gate enforces
 
 `scripts/check.sh` and CI fail on these. A rule that exists only as a sentence here will be broken.
 
-1. Every spec has checkable examples, an answer for each risk and no open question (`scripts/spec.sh check`).
-2. `.git/info/private-words`, if this machine has one, lists words that must not be committed. The
+1. The product map adds up, every capability in `docs/plan/coverage.tsv` has a decision, and every spec names its
+   feature on the map (`scripts/product-map.sh check`).
+2. Every spec has checkable examples, an answer for each risk and no open question (`scripts/spec.sh check`).
+3. `.git/info/private-words`, if this machine has one, lists words that must not be committed. The
    pre-commit hook fails on them.
 
 ## Conventions

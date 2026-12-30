@@ -1,0 +1,3 @@
+2026-12-30	owner	docs/plan/v1.md, 30 Dec 2026: the feature list was not compared with what platforms of this kind offer; graphs, templates, external storage and GPU were missing
+2026-12-30	owner	second list, 30 Dec 2026: 16 features still left out file shares, buckets and most of the sandbox features
+# promoted	2026-12-30	test	scripts/product-map.sh

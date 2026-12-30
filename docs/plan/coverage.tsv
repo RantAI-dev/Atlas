@@ -1,0 +1,107 @@
+# What platforms of this kind offer, and where Atlas has it. scripts/product-map.sh checks this file, so that a
+# feature is left out on purpose and not because nobody thought of it. One row per capability:
+#   capability <TAB> feature number on product-map.md, or "later", or "no" <TAB> why, needed for "later" and "no"
+# Found something that another product has and this list lacks? Add the row first, then decide.
+Create, start, stop, delete a VM	1
+Install from an ISO	1
+Ready-made Linux images, cloud-init, SSH keys	1
+Upload images; checksum	1
+Graphical console in the browser	1
+Take a delete back	1
+Usage graphs for each VM	1
+Tags and search	1
+CPU type	1
+Start VMs with the server	1
+Command line, MCP server and public API	1
+Local accounts and API keys	1
+OIDC, LDAP and Active Directory	2
+Projects, roles, quotas	2
+VLAN, bridge to the office network	3
+Private networks, addresses, routing out	3
+Several network cards for a VM	3
+Installer, also without internet	4
+Check of the hardware before installing	4
+The company's own certificate for the console	4
+Dashboard	5
+Health and usage of the server and its disks	5
+Alerts by email or webhook	5
+Sandbox: commands, files, ports, E2B SDK	6
+Sandbox templates from a container image	7
+Sandbox pause, resume, snapshot, fork, rollback	8
+Sandbox rules for outgoing traffic, hidden secrets	9
+Volumes for sandboxes	7
+MCP servers inside a sandbox	7
+Sandbox logs and numbers	6
+Lifetime of a sandbox, removed by itself	6
+Several disks; add, grow and remove while on	10
+Snapshots of a VM	10
+Put an ISO in an existing VM, choose what starts first	10
+Limits on disk speed	10
+VM templates	11
+Clone a VM, linked or full	11
+A user's own cloud-init data	11
+Make many VMs in one request	11
+Text terminal and serial console	12
+Guest agent: address, memory, disks inside	12
+Reset a forgotten password or SSH key of a VM	12
+Windows Server with drivers	13
+Import VMDK, OVA, qcow2	14
+Download a VM to take it elsewhere	14
+Scheduled backup to S3 or NFS, kept by rules	15
+Encrypted and incremental backup	15
+Restore, and trying a restore	15
+Backup and restore of Atlas itself	15
+NFS and iSCSI storage the company owns	16
+Firewall rules, security groups	17
+Publish a port; an office address for a VM	17
+GPU passthrough	18
+NFS shares for users	19
+S3 buckets	19
+Audit log on the screen, export	20
+Usage for each division	20
+Webhooks	21
+Terraform provider	21
+Prometheus metrics	21
+Update with a way back	22
+Report for support	22
+Join and remove a server	23
+Replicated storage	24
+High availability restart with fencing	25
+Two servers with a witness	26
+Live migration	27
+Maintenance mode	27
+Affinity rules and balancing	28
+Moving disks between storages while on	24
+Servers reserved for one division	29
+Sandbox moves to another server	30
+Load balancer	31
+Long-running services, model files, route to them	32
+Rolling update of a cluster	33
+One console over several clusters	34
+Moving a VM to another cluster	35
+Replication to another site, failover, practice	36
+Import straight from vCenter or ESXi	later	Disk files cover the first customers; the owner chose import from files
+Import from a physical server	later	Rare, and it needs access to the machine
+SAML	later	The owner chose OIDC, LDAP and Active Directory
+SMB storage and shares	later	NFS and iSCSI first
+Windows 11	later	Needs a virtual TPM and Secure Boot
+Restore of a single file	later	After whole VMs are restored reliably
+Catalogue of ready-made applications	later	Templates cover a company's own
+Sharing one GPU between VMs	later	The owner chose whole GPUs
+Live migration between clusters	later	The owner chose a cold move
+Change of CPU and memory while on	later	Until then a VM is shut down for it
+Requests that need somebody's approval	later	Quotas come first
+VPN between sites and private networks	later	Company firewalls do this today
+Running VMs inside a VM	later	It widens what a VM can attack; needs its own decision
+Other PCI and USB devices, licence dongles	later	Whole GPUs first, with the same mechanism
+Two-factor sign-in for local accounts	later	Companies have it in their OIDC provider
+Encryption of disks at rest	later	Can be done below Atlas, on the server's disks
+IPv6	later	Raised again in the interview of Networks
+Start and stop on a schedule, start order	later	Scripts with the command line can do it meanwhile
+Sandboxes with a desktop, for agents that use a screen	later	After commands, files and ports work
+Folders for VMs	no	Projects and tags do this
+Container and function products	no	A sandbox or a Service covers the main need
+Kubernetes clusters as a product	no	Atlas works without Kubernetes; a user can install one in VMs
+Prices and invoices	no	Usage is exported to what the company has
+Virtual desktops	no	Another product, with its own protocol and licences
+Mobile app	no	The console works on a phone
