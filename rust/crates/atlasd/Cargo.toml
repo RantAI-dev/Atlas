@@ -16,6 +16,7 @@ tracing-subscriber.workspace = true
 utoipa-axum.workspace = true
 
 [dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
 platform = { workspace = true, features = ["testing"] }
 tower.workspace = true
 

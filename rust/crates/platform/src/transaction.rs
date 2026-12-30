@@ -107,16 +107,23 @@ impl Transaction {
 
     /// One record, or 404 when the project has none with this id.
     pub async fn get<R: Record>(&mut self, project: ProjectId, id: Uuid) -> ApiResult<Stored<R>> {
-        let found = self.value(&keys::record(R::KIND, project, id)).await?;
+        let key = keys::record(R::KIND, project, id);
+        let found = self.value(&key).await?;
         let record: R = decode(&found.ok_or(AppError::not_found())?)?;
         let claims = claims(&record);
-        Ok(Stored { record, claims })
+        Ok(Stored {
+            record,
+            key,
+            claims,
+        })
     }
 
     /// Stores a new record. A value that must be unique and is taken is a 409.
     pub async fn insert<R: Record>(&mut self, record: &R) -> ApiResult<()> {
         let key = keys::record(R::KIND, record.project(), record.id());
-        self.read.insert(key.clone(), 0);
+        if self.value(&key).await?.is_some() {
+            return Err(AppError::internal("a new record has the id of another"));
+        }
         self.claim(record, &[]).await?;
         self.put(key, record)
     }
@@ -125,9 +132,9 @@ impl Transaction {
     pub async fn update<R: Record>(&mut self, stored: &Stored<R>) -> ApiResult<()> {
         let record = &stored.record;
         let key = keys::record(R::KIND, record.project(), record.id());
-        if !self.read.contains_key(&key) {
+        if key != stored.key {
             return Err(AppError::internal(
-                "a record was updated that this transaction did not read, or its id or project was changed",
+                "the id or the project of a record was changed",
             ));
         }
         self.claim(record, &stored.claims).await?;
@@ -136,9 +143,7 @@ impl Transaction {
 
     /// Removes a record and frees its unique values.
     pub fn remove<R: Record>(&mut self, stored: Stored<R>) {
-        let record = stored.record;
-        let key = keys::record(R::KIND, record.project(), record.id());
-        for gone in stored.claims.into_iter().chain([key]) {
+        for gone in stored.claims.into_iter().chain([stored.key]) {
             self.writes.insert(gone, None);
         }
     }
@@ -223,4 +228,70 @@ fn claims<R: Record>(record: &R) -> Vec<String> {
         .iter()
         .map(|(field, value)| keys::claim(R::KIND, record.project(), field, value))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use serde::Deserialize;
+
+    use super::*;
+    use crate::ErrorCode;
+    use crate::testing::empty_store;
+
+    #[derive(Debug, Clone, Serialize, Deserialize)]
+    struct Thing {
+        id: Uuid,
+        project: ProjectId,
+    }
+
+    impl Record for Thing {
+        const KIND: &'static str = "things";
+
+        fn id(&self) -> Uuid {
+            self.id
+        }
+
+        fn project(&self) -> ProjectId {
+            self.project
+        }
+    }
+
+    fn thing(project: ProjectId) -> Thing {
+        let id = Uuid::now_v7();
+        Thing { id, project }
+    }
+
+    #[tokio::test]
+    async fn a_record_is_changed_and_removed_only_where_it_was_read() {
+        let store = empty_store().await;
+        let (mine, theirs) = (thing(ProjectId::new()), thing(ProjectId::new()));
+        for one in [&mine, &theirs] {
+            transact!(store, async |tx| { tx.insert(one).await }).unwrap();
+        }
+        let moved = transact!(store, async |tx| {
+            let mut stored = tx.get::<Thing>(mine.project, mine.id).await?;
+            stored.project = theirs.project;
+            tx.update(&stored).await
+        });
+        assert_eq!(moved.unwrap_err().code(), ErrorCode::Internal);
+
+        transact!(store, async |tx| {
+            let mut stored = tx.get::<Thing>(mine.project, mine.id).await?;
+            (stored.project, stored.id) = (theirs.project, theirs.id);
+            tx.remove(stored);
+            Ok(())
+        })
+        .unwrap();
+        assert!(store.get::<Thing>(theirs.project, theirs.id).await.is_ok());
+        assert!(store.get::<Thing>(mine.project, mine.id).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_new_record_does_not_replace_another() {
+        let store = empty_store().await;
+        let one = thing(ProjectId::new());
+        transact!(store, async |tx| { tx.insert(&one).await }).unwrap();
+        let again = transact!(store, async |tx| { tx.insert(&one).await });
+        assert_eq!(again.unwrap_err().code(), ErrorCode::Internal);
+    }
 }

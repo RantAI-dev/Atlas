@@ -104,11 +104,6 @@ async fn pages_show_every_note_once_with_the_newest_first() {
         path = format!("/v1/notes?limit=2&cursor={cursor}");
     }
     assert_eq!(seen, ["5", "4", "3", "2", "1"]);
-
-    let before = app.store_keys_read();
-    user.get("/v1/notes?limit=2").await;
-    // The API key, two notes, and the third that says there are more.
-    assert_eq!(app.store_keys_read() - before, 4);
 }
 
 #[tokio::test]

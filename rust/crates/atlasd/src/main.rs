@@ -23,7 +23,20 @@ use crate::config::Config;
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    let Err(error) = run().await else {
+    let args: Vec<String> = std::env::args().collect();
+    let command = match args.as_slice() {
+        [_] => Command::Serve,
+        [_, command, role, name] if command == "key" => Command::Key { role, name },
+        _ => {
+            writeln!(
+                std::io::stderr(),
+                "usage: atlasd [key <viewer|developer|admin> <name>]"
+            )
+            .ok();
+            return ExitCode::from(2);
+        }
+    };
+    let Err(error) = run(command).await else {
         return ExitCode::SUCCESS;
     };
     // There may be no log yet. Nothing is left to do when this fails too.
@@ -31,17 +44,20 @@ async fn main() -> ExitCode {
     ExitCode::FAILURE
 }
 
-async fn run() -> Result<(), Box<dyn Error>> {
+enum Command<'a> {
+    Serve,
+    Key { role: &'a str, name: &'a str },
+}
+
+async fn run(command: Command<'_>) -> Result<(), Box<dyn Error>> {
     let config = Config::from_env()?;
-    let args: Vec<String> = std::env::args().collect();
-    match args.as_slice() {
-        [_] => serve(config).await,
-        [_, command, role, name] if command == "key" => {
+    match command {
+        Command::Serve => serve(config).await,
+        Command::Key { role, name } => {
             let key = new_key(&config, role, name).await?;
             writeln!(std::io::stdout(), "{key}")?;
             Ok(())
         }
-        _ => Err("usage: atlasd [key <viewer|developer|admin> <name>]".into()),
     }
 }
 

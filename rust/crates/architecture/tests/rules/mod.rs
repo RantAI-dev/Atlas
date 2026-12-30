@@ -56,7 +56,7 @@ const WORDS: [(&str, &str, &str); 5] = [
         "chooses a project itself. Use caller.project, or it reaches records the caller may not see.",
     ),
     (
-        "tokio::spawn",
+        "spawn(",
         "lost-work",
         "starts work that a restart of the server forgets. Store what has to be done, and let the part that looks after it do it.",
     ),
@@ -140,8 +140,14 @@ pub(crate) fn copied_helpers(sources: &[Source]) -> Vec<String> {
     let mut places: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     for source in sources.iter().filter(|source| !source.is_in("tests")) {
         for line in source.text.lines() {
-            if let Some(rest) = line.strip_prefix("fn ") {
-                let name = rest.split(['(', '<']).next().unwrap();
+            let private = line
+                .trim_start_matches("pub(super) ")
+                .trim_start_matches("pub(crate) ");
+            let name = private
+                .strip_prefix("fn ")
+                .and_then(|rest| rest.split(['(', '<']).next());
+            // Every feature has its own router.
+            if let Some(name) = name.filter(|name| *name != "router") {
                 places.entry(name).or_default().push(source.place());
             }
         }

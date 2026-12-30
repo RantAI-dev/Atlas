@@ -25,6 +25,7 @@ example. Copy it to `rust/crates/features/src/<plural>/`, add it to `features/sr
 
 | What | Command |
 |---|---|
+| Once, in a new checkout | `scripts/setup-worktree.sh` |
 | Everything, before any handoff | `scripts/check.sh` (budget: 10 minutes) |
 | Only the parts your change can affect, while iterating | `scripts/check.sh --changed` (budget: 2 minutes) |
 | One feature's tests | `cd rust && ATLAS_ETCD_ENDPOINTS=$(../scripts/dev-etcd.sh) cargo test -p features <name>` |

@@ -54,9 +54,10 @@ impl FromRequestParts<AppState> for Caller {
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> ApiResult<Self> {
         let header = parts.headers.get(AUTHORIZATION);
-        let secret = header
+        let (_, secret) = header
             .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.strip_prefix("Bearer "))
+            .and_then(|value| value.split_once(' '))
+            .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
             .ok_or(AppError::new(ErrorCode::Unauthenticated))?;
         let found = state
             .store

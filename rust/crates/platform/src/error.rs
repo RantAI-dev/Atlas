@@ -57,6 +57,13 @@ impl AppError {
         Self(ApiError::new(ErrorCode::Unavailable).retry_after(1))
     }
 
+    /// The store took too long, and may have done it or not. The cause goes to the log only.
+    pub(crate) fn timeout(cause: impl std::fmt::Display) -> Self {
+        let request_id = current_request_id();
+        tracing::warn!(error = %cause, request_id, "the store takes too long");
+        Self(ApiError::new(ErrorCode::Timeout).retry_after(1))
+    }
+
     #[must_use]
     pub const fn code(&self) -> ErrorCode {
         self.0.code

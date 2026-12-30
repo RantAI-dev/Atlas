@@ -29,6 +29,8 @@ pub trait Record: Serialize + DeserializeOwned + Send + Sync {
 #[derive(Debug)]
 pub struct Stored<R> {
     pub(crate) record: R,
+    /// Where it was read, so that it is not written or removed anywhere else.
+    pub(crate) key: String,
     /// What it claimed when it was read, to release what it no longer has.
     pub(crate) claims: Vec<String>,
 }
@@ -63,6 +65,8 @@ pub struct Store {
     pub(crate) requests: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     #[cfg(feature = "testing")]
     pub(crate) keys_read: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    #[cfg(feature = "testing")]
+    pub(crate) writes: std::sync::Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl Store {
@@ -78,6 +82,8 @@ impl Store {
             requests: std::sync::Arc::default(),
             #[cfg(feature = "testing")]
             keys_read: std::sync::Arc::default(),
+            #[cfg(feature = "testing")]
+            writes: std::sync::Arc::default(),
         })
     }
 
@@ -121,7 +127,7 @@ impl Store {
             .kv_client()
             .get(self.at(key), options)
             .await
-            .map_err(AppError::unavailable)?;
+            .map_err(no_answer)?;
         self.count(answer.kvs().len());
         let revision = answer
             .header()
@@ -134,8 +140,11 @@ impl Store {
 
     pub(crate) async fn commit(&self, transaction: Txn) -> ApiResult<bool> {
         self.count(0);
+        #[cfg(feature = "testing")]
+        self.writes
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let answer = self.client.kv_client().txn(transaction).await;
-        Ok(answer.map_err(AppError::unavailable)?.succeeded())
+        Ok(answer.map_err(no_answer)?.succeeded())
     }
 
     pub(crate) fn at(&self, key: &str) -> String {
@@ -152,6 +161,18 @@ impl Store {
 
     #[cfg(not(feature = "testing"))]
     const fn count(&self, _: usize) {}
+}
+
+/// A 504 when the store took too long: a write may still have happened. A 503 for everything else.
+fn no_answer(error: etcd_client::Error) -> AppError {
+    // The gRPC codes for "cancelled", which is what the client's own time limit gives, and for
+    // "deadline exceeded".
+    let is_late = matches!(&error, etcd_client::Error::GRpcStatus(status)
+        if [1, 4].contains(&i32::from(status.code())));
+    if is_late {
+        return AppError::timeout(error);
+    }
+    AppError::unavailable(error)
 }
 
 pub(crate) struct Found {

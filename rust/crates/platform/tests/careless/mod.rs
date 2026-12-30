@@ -6,6 +6,8 @@
     reason = "one of the mistakes is a panic"
 )]
 
+mod late;
+
 use std::sync::Mutex;
 
 use axum::Json;
@@ -50,6 +52,7 @@ pub(crate) fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(list, create))
         .routes(routes!(get))
         .routes(routes!(picky))
+        .merge(late::router())
 }
 
 #[utoipa::path(get, path = "/wrong/health", responses((status = 200)))]

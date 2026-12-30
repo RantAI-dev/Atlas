@@ -100,6 +100,7 @@ fn every_rule_finds_what_it_is_for() {
             "own-project",
         ),
         ("\n    tokio::spawn(start(vm));", "lost-work"),
+        ("\n    tokio::task::spawn(start(vm));", "lost-work"),
         (
             "\n    // shape-allow caller: this one is not needed\n",
             "nothing under it needs",
@@ -124,7 +125,7 @@ fn a_missing_file_and_a_copied_helper_are_found() {
     let sources = [
         source("mod.rs", ""),
         source("routes.rs", "\nfn gib(bytes: u64) -> u64 {}"),
-        source("types.rs", "\nfn gib(bytes: u64) -> u64 {}"),
+        source("types.rs", "\npub(super) fn gib(bytes: u64) -> u64 {}"),
     ];
     assert_eq!(missing_files(&sources).len(), 1);
     assert_eq!(copied_helpers(&sources).len(), 1);

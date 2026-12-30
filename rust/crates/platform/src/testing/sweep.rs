@@ -64,12 +64,27 @@ fn addresses(api: &Api, problems: &mut Vec<String>) {
     }
 }
 
+/// An answer can say no after the change was stored.
+fn refused_without_a_trace(
+    app: &TestApp,
+    writes_before: usize,
+    operation: &Operation,
+    who: &str,
+    problems: &mut Vec<String>,
+) {
+    if app.store_writes() > writes_before {
+        let Operation { method, path, .. } = operation;
+        problems.push(format!("{method} {path} writes to the store for {who}. Check who is calling before anything else."));
+    }
+}
+
 async fn strangers(api: &Api, app: &TestApp, problems: &mut Vec<String>) {
     let (stranger, nothing) = (app.stranger(), Made::default());
     for operation in &api.operations {
         let Operation { method, path, .. } = operation;
-        let body = api.body(operation, 2, &nothing);
+        let (body, before) = (api.body(operation, 2, &nothing), app.store_writes());
         let answer = stranger.send(method, &operation.at(NOBODY), body).await;
+        refused_without_a_trace(app, before, operation, "a caller without a key", problems);
         if answer.error() != (401, "unauthenticated") {
             problems.push(format!("{method} {path} answers {:?} to a caller without a key. It must be 401: take `caller: Caller`.", answer.error()));
         }
@@ -89,7 +104,9 @@ async fn viewers(
         let at = made
             .path_of(operation)
             .unwrap_or_else(|| operation.at(NOBODY));
+        let before = app.store_writes();
         let answer = viewer.send(method, &at, api.body(operation, 3, made)).await;
+        refused_without_a_trace(app, before, operation, "a viewer", problems);
         if answer.error() != (403, "permission_denied") {
             problems.push(format!("{method} {path} answers {:?} to a viewer, who only looks. It must be 403: begin with `caller.require(Role::Developer)?`, or Admin.", answer.error()));
         }
@@ -103,7 +120,9 @@ async fn other_projects(api: &Api, app: &TestApp, made: &Made, problems: &mut Ve
         let unknown = operation.at(NOBODY);
         let theirs = made.path_of(operation).unwrap_or_else(|| unknown.clone());
         for (at, whose) in [(unknown, "no"), (theirs, "another project's")] {
+            let before = app.store_writes();
             let answer = other.send(method, &at, api.body(operation, 2, made)).await;
+            refused_without_a_trace(app, before, operation, "another project", problems);
             if answer.error() != (404, "not_found") {
                 problems.push(format!("{method} {path} answers {:?} for {whose} record. It must be 404, or a caller learns or changes what is not theirs.", answer.error()));
             }
@@ -144,6 +163,12 @@ async fn misfits(api: &Api, admin: &TestUser, made: &Made, problems: &mut Vec<St
                 problems.push(format!("{method} {path} without {field} answers {:?}. The description says it is required, so it must be 400. A field that may be null is Nullable, not Option.", answer.error()));
             }
         }
+        let mut with_more = good.clone();
+        with_more["notAField"] = json!(1);
+        let answer = admin.send(method, &at, Some(with_more)).await;
+        if answer.error() != (400, "invalid_request") {
+            problems.push(format!("{method} {path} with a field it does not know answers {:?}. It must be 400, or a mistyped name is ignored: put #[serde(deny_unknown_fields)] on its type.", answer.error()));
+        }
         let fields = good.as_object().into_iter().flatten();
         for field in fields.map(|(name, _)| name) {
             for (bad, what) in values_that_do_not_fit() {
@@ -183,7 +208,15 @@ async fn lists(
         if for_more > for_one {
             problems.push(format!("GET {path} asks the store {for_one} times for one record and {for_more} times for more. Keep what a row shows in its own record, or read the others at once."));
         }
-        let first = admin.get(&format!("{path}?limit=1")).await;
+        let (first, for_few) = keys_for_one_row(app, admin, path).await;
+        for number in 7..10 {
+            let body = api.body(operation, number, made);
+            admin.send("POST", path, body).await;
+        }
+        let (_, for_many) = keys_for_one_row(app, admin, path).await;
+        if for_many > for_few {
+            problems.push(format!("GET {path}?limit=1 reads more of the store when there are more records. Give the page to state.store.list, and take no rows out afterwards."));
+        }
         let is_paged = length(&first) == Some(1);
         let has_more = length(&more).is_some_and(|length| length > 1);
         if one.status != 200 || !is_paged || has_more && first.body["nextCursor"].is_null() {
@@ -200,6 +233,13 @@ async fn counted(app: &TestApp, user: &TestUser, path: &str) -> (TestResponse, u
     let before = app.store_requests();
     let answer = user.get(path).await;
     (answer, app.store_requests() - before)
+}
+
+/// The first page of one row, and how many keys it took from the store.
+async fn keys_for_one_row(app: &TestApp, user: &TestUser, path: &str) -> (TestResponse, usize) {
+    let before = app.store_keys_read();
+    let answer = user.get(&format!("{path}?limit=1")).await;
+    (answer, app.store_keys_read() - before)
 }
 
 fn length(answer: &TestResponse) -> Option<usize> {

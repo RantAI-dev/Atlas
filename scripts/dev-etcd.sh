@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Makes sure this checkout has its etcd running in a container, and prints its address. Tests and a
-# development server use it. Its data is in memory, so it is gone when the container stops.
+# development server use it. Its data is in memory, so it is gone when the container stops, and the next one has another port.
 #
 #   scripts/dev-etcd.sh          start it if needed, print the address
 #   scripts/dev-etcd.sh stop     remove the container
 #
 # With ATLAS_ETCD_ENDPOINTS set, it starts nothing and prints that.
 set -euo pipefail
-[ -n "${ATLAS_ETCD_ENDPOINTS:-}" ] && { echo "$ATLAS_ETCD_ENDPOINTS"; exit 0; }
+[ "${1:-}" != stop ] && [ -n "${ATLAS_ETCD_ENDPOINTS:-}" ] && { echo "$ATLAS_ETCD_ENDPOINTS"; exit 0; }
 image="quay.io/coreos/etcd:v3.7.5@sha256:9d4c55d4ff7ba40f5571860249f505982eedbc35e8e652bc3e986d6e2cb09275"
 root="$(git rev-parse --show-toplevel)"
 name="atlas-etcd-$(printf %s "$root" | cksum | cut -d' ' -f1)"

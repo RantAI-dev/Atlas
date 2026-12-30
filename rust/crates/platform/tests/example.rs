@@ -25,6 +25,9 @@ async fn the_sweep_finds_every_mistake_of_a_careless_feature() {
         "GET /v1/careless asks the store",
         "GET /v1/careless is not paged",
         "GET /v1/careless returns the field owner_name",
+        "POST /v1/careless with a field it does not know answers (201",
+        "POST /v1/late writes to the store for a viewer",
+        "GET /v1/late?limit=1 reads more of the store",
         "POST /v1/picky: the sweep cannot make a record",
     ] {
         let found = problems.iter().any(|problem| problem.contains(expected));

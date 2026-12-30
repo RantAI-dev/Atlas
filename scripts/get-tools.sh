@@ -11,7 +11,7 @@ case "$(uname -s)-$(uname -m)" in
   Linux-aarch64) file="protoc-$version-linux-aarch_64.zip"; sha=9a7af4dd2e1fbfd72d84cf8c98733198d0aae28966871e57dca5e90236cc7462 ;;
   *) echo "get-tools: no pinned protoc for $(uname -s) $(uname -m). Install protoc $version and set PROTOC to its path." >&2; exit 1 ;;
 esac
-[ "$(cat .tools/protoc/version 2>/dev/null)" = "$file" ] && exit 0
+[ "$(cat .tools/protoc/version 2>/dev/null)" = "$file" ] && [ -x .tools/protoc/bin/protoc ] && exit 0
 new="$(mktemp -d)"; trap 'rm -rf "$new"' EXIT
 curl -fsSL --retry 3 -o "$new/protoc.zip" "https://github.com/protocolbuffers/protobuf/releases/download/v$version/$file"
 echo "$sha  $new/protoc.zip" | sha256sum --check --quiet

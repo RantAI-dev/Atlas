@@ -42,5 +42,7 @@ again. So a rule holds when two people act at once, also with several servers. T
 ## How it is kept true
 
 `rust/crates/architecture` checks the crates, the folders and what a feature may not do, and tries each rule on wrong
-code. The sweep attacks every endpoint. **Not checked yet:** that a new field has a default. That needs stored records
-of an older version to read, so it comes with the first feature.
+code. The sweep attacks every endpoint. Two things come with the first feature, in the first slice of *Run a VM*:
+
+- A check that a new field has a default. It needs stored records of an older version to read.
+- `Idempotency-Key` (ADR-0006). Until then, somebody who repeats a create after a 504 can make a second record.

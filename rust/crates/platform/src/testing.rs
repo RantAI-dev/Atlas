@@ -109,6 +109,12 @@ impl TestApp {
         self.state.store.keys_read.load(Ordering::Relaxed)
     }
 
+    /// How often something was written to the store so far.
+    #[must_use]
+    pub fn store_writes(&self) -> usize {
+        self.state.store.writes.load(Ordering::Relaxed)
+    }
+
     async fn user(&self, project: ProjectId, role: Role) -> TestUser {
         let key = issue_api_key(&self.state, project, role, "test").await;
         TestUser {
