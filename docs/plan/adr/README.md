@@ -27,3 +27,4 @@ Status values: `accepted` (decided by the owner), `proposed` (recommended by the
 | [0019](0019-qemu-over-qmp-for-v1.md) | QEMU for virtual machines in v1, driven directly over QMP | accepted |
 | [0020](0020-one-package-set-iso-and-installer.md) | One set of packages, delivered as an ISO and as an installer | accepted |
 | [0021](0021-direct-ldap-sign-in.md) | LDAP and Active Directory as a second way to sign in | accepted |
+| [0022](0022-one-api-console-cli-mcp.md) | One public API behind the console, the command line and MCP | accepted |
