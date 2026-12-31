@@ -12,7 +12,7 @@ Status values: `accepted` (decided by the owner), `proposed` (recommended by the
 | [0004](0004-agent-initiated-host-protocol.md) | Agent-initiated gRPC host protocol and a narrow privileged executor | accepted, changed for VMs by 0025 |
 | [0005](0005-fencing-before-ha-restart.md) | Confirmed fencing before any HA restart | accepted |
 | [0006](0006-api-resource-model-operations-idempotency.md) | REST resource model, durable Operations, idempotency keys | accepted |
-| [0007](0007-identity-and-authorization-oidc-cedar.md) | OIDC federation, hashed API keys, Cedar authorization | accepted, extended by 0021 |
+| [0007](0007-identity-and-authorization-oidc-cedar.md) | OIDC federation, hashed API keys, Cedar authorization | accepted, extended by 0021; v1 has fixed roles in place of Cedar |
 | [0008](0008-networking-ovn-and-ebpf.md) | OVN/OVS for VPCs, eBPF at the sandbox TAP, L7 egress proxy | accepted |
 | [0009](0009-storage-tiers-and-explicit-promotion.md) | Storage tiers by deployment size with explicit promotion | accepted |
 | [0010](0010-two-node-storage-ha-drbd.md) | Two-node storage HA with DRBD 9 and a diskless tiebreaker | accepted, if its trial passes |

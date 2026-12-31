@@ -1,6 +1,8 @@
 # ADR-0007: OIDC federation, hashed API keys, Cedar authorization
 
-- Status: accepted; [ADR-0021](0021-direct-ldap-sign-in.md) adds LDAP
+- Status: accepted; [ADR-0021](0021-direct-ldap-sign-in.md) adds LDAP. For v1 the spec
+  [Sign in and projects](../../specs/sign-in-and-projects.md) puts four fixed roles in place of Cedar (D18), which comes
+  when a customer needs own rules, and gives local administrators a second factor with recovery codes (D14, D25)
 - Date: 2026-12-11
 - Deciders: owner
 
