@@ -21,3 +21,8 @@
 /rust/crates/architecture/ @kleopasevan
 /rust/crates/features/tests/ @kleopasevan
 /rust/crates/platform/src/testing/ @kleopasevan
+/web/*.json                @kleopasevan
+/web/bunfig.toml           @kleopasevan
+/web/scripts/              @kleopasevan
+/verify/look.ts            @kleopasevan
+/verify/playwright.config.ts @kleopasevan

@@ -12,9 +12,12 @@
 ^\.github/
 ^\.githooks/
 ^tests/contract/
-^scripts/(get-tools|dev-etcd|audit-deps)\.sh$
+^scripts/(get-tools|dev-etcd|audit-deps|gen-api|duplicates)\.sh$
 ^rust/(Cargo|clippy|rust-toolchain)\.toml$
 ^rust/crates/architecture/
+^web/(biome|knip|tsconfig(\.\w+)?|package)\.json$
+^web/(bunfig\.toml|scripts/)
+^verify/(playwright\.config|look)\.ts$
 ^rust/crates/features/tests/
 ^rust/crates/platform/src/testing/sweep
 # Add this repo's own: migrations already applied, lint and type-check configs, the lockfile.

@@ -33,7 +33,7 @@ TAIL_LINES="${VERIFY_TAIL:-60}"
 #   api, cli  verify_flows() { ls verify/*.sh 2>/dev/null; }
 #             verify_run()   { local f; for f in "$@"; do bash "$f" >"$EVIDENCE_DIR/$(basename "$f" .sh).txt" 2>&1 || return 1; done; }
 verify_flows() { ls verify/*.spec.ts 2>/dev/null; }
-verify_run()   { return 1; }
+verify_run()   { verify/serve.sh build && web/node_modules/.bin/playwright test --config verify/playwright.config.ts "$@"; }
 # -------------------------------------------------------------------------------------------------
 
 if [ "${1:-}" = --surface ]; then echo "$SURFACE"; exit 0; fi

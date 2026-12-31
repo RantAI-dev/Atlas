@@ -98,11 +98,14 @@ jobs:
         with:
           fetch-depth: 0
       # Per part, so that a part does not pay for the setup of another.
-      - if: matrix.part == 'rust'
+      - if: matrix.part == 'rust' || matrix.part == 'shared'
         run: cd rust && rustup toolchain install
-      - if: matrix.part == 'rust'
+      - if: matrix.part == 'rust' || matrix.part == 'shared'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with: { workspaces: rust }
+      - if: matrix.part != 'repo'
+        uses: oven-sh/setup-bun@v2
+        with: { bun-version-file: web/package.json }
       - if: matrix.part != 'repo'
         run: scripts/setup-worktree.sh
       # The same script people and agents run. If CI needs a step that is not in check.sh, put it in
@@ -119,11 +122,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      # TODO(fill): install what the product needs to run. For a web product that includes the
-      # browser, for example: bunx playwright install --with-deps chromium
       - uses: oven-sh/setup-bun@v2
+        with: { bun-version-file: web/package.json }
       - run: cd rust && rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with: { workspaces: rust }
       - run: scripts/setup-worktree.sh
+      - run: web/node_modules/.bin/playwright install --with-deps chromium
       - run: scripts/verify.sh
       - uses: actions/upload-artifact@v4
         if: always()
