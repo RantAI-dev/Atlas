@@ -1,5 +1,6 @@
 use std::fs::{self, File};
 use std::io;
+use std::os::unix::fs::MetadataExt as _;
 use std::path::Path;
 
 use platform::{AppState, ErrorCode, ProjectId, transact};
@@ -76,9 +77,25 @@ fn remove_interrupted(folder: &Path) {
         let is_part = file
             .extension()
             .is_some_and(|extension| extension == "part");
-        if is_part && File::open(&file).is_ok_and(|part| part.try_lock().is_ok()) {
+        let Some(part) = is_part.then(|| File::open(&file).ok()).flatten() else {
+            continue;
+        };
+        // Locked until it is gone, or somebody could begin with it in between.
+        if part.try_lock().is_ok() {
             // What cannot be removed now is tried again by the next image.
             fs::remove_file(&file).ok();
+        }
+    }
+}
+
+fn new_locked(path: &Path) -> io::Result<File> {
+    loop {
+        let mut options = File::options();
+        let file = options.create_new(true).read(true).write(true).open(path)?;
+        file.lock()?;
+        // Before the lock, somebody else may have taken it for one that was interrupted, and removed it.
+        if file.metadata()?.nlink() > 0 {
+            return Ok(file);
         }
     }
 }
@@ -88,13 +105,7 @@ fn remove_interrupted(folder: &Path) {
 fn copy_and_check(from: &Path, to: &Path) -> Result<(u64, File), String> {
     let explain = |path: &Path, error: io::Error| format!("{}: {error}", path.display());
     let mut source = File::open(from).map_err(|error| explain(from, error))?;
-    let mut copy = File::options()
-        .create_new(true)
-        .read(true)
-        .write(true)
-        .open(to)
-        .map_err(|error| explain(to, error))?;
-    copy.lock().map_err(|error| explain(to, error))?;
+    let mut copy = new_locked(to).map_err(|error| explain(to, error))?;
     io::copy(&mut source, &mut copy).map_err(|error| explain(to, error))?;
     copy.sync_all().map_err(|error| explain(to, error))?;
     let size = disk_size(&copy).map_err(|why| format!("{}: {why}", from.display()))?;

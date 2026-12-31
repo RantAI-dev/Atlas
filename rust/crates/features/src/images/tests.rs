@@ -143,7 +143,7 @@ fn a_qcow2_with_a_part_missing_is_refused() {
         (0, vec![table], true),
         (CLUSTER + 512, vec![table], false),
         (0, vec![table, (second, &at_cluster(4))], true),
-        (512, vec![table, (second, &at_cluster(4))], false),
+        (1, vec![table, (second, &at_cluster(4))], false),
         (0, vec![table, (second + 8, &at_cluster(5))], false),
         // Data that is compressed: the sector it starts in, and one more.
         (0, vec![table, (second, &compressed(near_the_end, 1))], true),

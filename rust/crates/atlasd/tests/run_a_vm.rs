@@ -314,8 +314,8 @@ fn a_request_that_never_ends_does_not_keep_atlas_from_stopping() {
     let server = Server::new();
     let address = server.address.strip_prefix("http://").unwrap();
     let mut half = TcpStream::connect(address).unwrap();
-    half.write_all(b"POST /v1/session HTTP/1.1\r\nHost: atlas\r\nContent-Length: 100\r\n\r\n{")
-        .unwrap();
+    let head = "POST /v1/session HTTP/1.1\r\nHost: atlas\r\nContent-Type: application/json\r\n";
+    write!(half, "{head}Content-Length: 100\r\n\r\n{{").unwrap();
     let start = Instant::now();
     run(&["systemctl", "stop", "atlasd"]);
     let took = start.elapsed();
@@ -329,5 +329,7 @@ fn a_request_that_never_ends_does_not_keep_atlas_from_stopping() {
     run(&["systemctl", "start", "atlasd"]);
     server.wait_until_ready();
     assert_eq!(ended, "success", "systemd had to kill it");
-    assert!(took < Duration::from_secs(8), "{took:?}");
+    // Less would mean that it was answered already, and nothing was tried.
+    let expected = Duration::from_secs(4)..Duration::from_secs(8);
+    assert!(expected.contains(&took), "{took:?}");
 }

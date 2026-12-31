@@ -19,7 +19,7 @@ pub(super) fn disk_size(file: &File) -> Result<u64, &'static str> {
     file.read_exact_at(&mut header, 0)
         .map_err(|error| because(&error, NOT_ONE))?;
     let number = |at: usize, length: usize| {
-        let bytes = header.iter().skip(at).take(length);
+        let bytes = header.get(at..at + length).unwrap_or_default().iter();
         bytes.fold(0_u64, |sum, byte| sum << 8 | u64::from(*byte))
     };
     let (magic, version, size) = (number(0, 4), number(4, 4), number(24, 8));
@@ -72,6 +72,10 @@ fn because(error: &io::Error, too_short: &'static str) -> &'static str {
     }
 }
 
+fn is_there(is_there: bool) -> Result<(), &'static str> {
+    if is_there { Ok(()) } else { Err(DAMAGED) }
+}
+
 struct Disk<'a> {
     file: &'a File,
     length: u64,
@@ -114,7 +118,9 @@ impl Disk<'_> {
             let bits = 62 - (self.cluster_bits - 8);
             let start = entry & ((1 << bits) - 1);
             let more = (entry & (IS_COMPRESSED - 1)) >> bits;
-            return self.reaches((start / 512 + more + 1) * 512);
+            // The last sector may be there in part: nothing says how much of it is used.
+            let sectors = self.length.div_ceil(512);
+            return is_there(start / 512 + more < sectors);
         }
         match entry & OFFSET {
             0 => Ok(()),
@@ -134,13 +140,8 @@ impl Disk<'_> {
         start.trailing_zeros() >= u32::try_from(self.cluster_bits).unwrap_or(u32::MAX)
     }
 
-    /// Whether the file goes on until here. It may end within a sector.
     fn reaches(&self, end: u64) -> Result<(), &'static str> {
-        if end <= self.length.next_multiple_of(512) {
-            Ok(())
-        } else {
-            Err(DAMAGED)
-        }
+        is_there(end <= self.length)
     }
 
     fn entries(&self, table: u64, count: u64) -> Result<impl Iterator<Item = u64>, &'static str> {
