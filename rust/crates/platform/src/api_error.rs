@@ -33,6 +33,20 @@ pub struct ApiError {
     retry_after_seconds: Option<u64>,
 }
 
+impl std::fmt::Display for ApiError {
+    fn fmt(&self, to: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            to,
+            "{}",
+            self.message.as_deref().unwrap_or(self.code.message())
+        )?;
+        for error in &self.errors {
+            write!(to, " {}: {}", error.field, error.message)?;
+        }
+        Ok(())
+    }
+}
+
 /// The body of every error response, for the API description.
 #[derive(utoipa::ToSchema)]
 pub struct ErrorBody {

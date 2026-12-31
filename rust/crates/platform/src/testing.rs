@@ -13,7 +13,7 @@ use std::sync::atomic::Ordering;
 
 use axum::Router;
 use axum::body::Body;
-use axum::http::{Request, StatusCode, header};
+use axum::http::{HeaderMap, Request, StatusCode, header};
 use axum::middleware::from_fn;
 use futures_util::future::join_all;
 use http_body_util::BodyExt as _;
@@ -39,6 +39,7 @@ pub struct TestUser {
 #[derive(Debug)]
 pub struct TestResponse {
     pub status: StatusCode,
+    pub headers: HeaderMap,
     /// The JSON body, or null when there is none.
     pub body: Value,
 }
@@ -153,7 +154,21 @@ impl TestUser {
     }
 
     pub async fn send(&self, method: &str, path: &str, body: Option<Value>) -> TestResponse {
+        self.send_with(method, path, body, &[]).await
+    }
+
+    /// With headers of your own.
+    pub async fn send_with(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<Value>,
+        headers: &[(&str, &str)],
+    ) -> TestResponse {
         let mut request = Request::builder().method(method).uri(path);
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
         if !self.key.is_empty() {
             request = request.header(header::AUTHORIZATION, format!("Bearer {}", self.key));
         }
@@ -163,10 +178,11 @@ impl TestUser {
             .body(body)
             .unwrap();
         let response = self.router.clone().oneshot(request).await.unwrap();
-        let status = response.status();
+        let (status, headers) = (response.status(), response.headers().clone());
         let bytes = response.into_body().collect().await.unwrap().to_bytes();
         TestResponse {
             status,
+            headers,
             body: serde_json::from_slice(&bytes).unwrap_or(Value::Null),
         }
     }

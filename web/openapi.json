@@ -58,6 +58,89 @@
         }
       }
     },
+    "/v1/session": {
+      "get": {
+        "summary": "Who is calling.",
+        "operationId": "getSession",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Signs in with an account of the console. The session is in a cookie and ends after 12 hours.",
+        "operationId": "signIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Signs out. The cookie is worth nothing afterwards, also to somebody who copied it.",
+        "operationId": "signOut",
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "4XX": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/vms": {
       "get": {
         "summary": "Newest first.",
@@ -398,6 +481,53 @@
             ]
           }
         }
+      },
+      "Role": {
+        "type": "string",
+        "description": "What somebody may do. Each one may also do what the ones before it may.",
+        "enum": [
+          "viewer",
+          "developer",
+          "admin"
+        ]
+      },
+      "SessionView": {
+        "type": "object",
+        "description": "Who is signed in.",
+        "required": [
+          "name",
+          "role"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        }
+      },
+      "SignInInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "password"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The account.",
+            "maxLength": 60,
+            "minLength": 1
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
       },
       "VmInput": {
         "type": "object",

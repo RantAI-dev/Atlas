@@ -12,6 +12,8 @@ pub(crate) struct Config {
     /// Where the agent of this server calls, and the account it has.
     pub(crate) agent_socket: PathBuf,
     pub(crate) agent_account: String,
+    /// The folder with the built console. Without it there is only the API.
+    pub(crate) console: Option<PathBuf>,
     /// `info`, or per module: `info,platform=debug`.
     pub(crate) log_level: String,
 }
@@ -35,6 +37,7 @@ impl Config {
             data: or("ATLAS_DATA", "/var/lib/atlas").into(),
             agent_socket: or("ATLAS_AGENT_SOCKET", "/run/atlas/agent.sock").into(),
             agent_account: or("ATLAS_AGENT_ACCOUNT", "atlas-agent"),
+            console: setting("ATLAS_CONSOLE_DIR").map(PathBuf::from),
             log_level: or("LOG_LEVEL", "info"),
         })
     }

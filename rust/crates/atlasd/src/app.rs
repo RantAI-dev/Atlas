@@ -1,5 +1,7 @@
+use std::sync::Arc;
+
 use axum::extract::State;
-use axum::http::StatusCode;
+use axum::http::{Method, StatusCode, Uri};
 use axum::middleware::from_fn;
 use axum::response::{IntoResponse as _, Response};
 use axum::routing::get;
@@ -9,6 +11,8 @@ use serde::Serialize;
 use utoipa::OpenApi as _;
 use utoipa::openapi::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
+
+use crate::console::Console;
 
 #[derive(utoipa::OpenApi)]
 #[openapi(info(title = "Atlas"), components(schemas(platform::ErrorBody)))]
@@ -21,9 +25,9 @@ struct Health {
 
 const OK: Json<Health> = Json(Health { status: "ok" });
 
-/// Every route of the service.
-pub(crate) fn router(state: AppState) -> Router {
-    with_features(features::router(), state)
+/// Every route of the service, and the console at every other address.
+pub(crate) fn router(state: AppState, console: Console) -> Router {
+    with_features(features::router(), state, console)
 }
 
 /// What the API offers, for the console's types.
@@ -33,12 +37,13 @@ pub(crate) fn description() -> OpenApi {
         .into_openapi()
 }
 
-fn with_features(features: OpenApiRouter<AppState>, state: AppState) -> Router {
+fn with_features(features: OpenApiRouter<AppState>, state: AppState, console: Console) -> Router {
     let (features, _) = features.split_for_parts();
+    let console = Arc::new(console);
     features
         .route("/health", get(async || OK))
         .route("/ready", get(ready))
-        .fallback(async || AppError::not_found())
+        .fallback(async move |method: Method, uri: Uri| console.answer(&method, &uri))
         .method_not_allowed_fallback(async || AppError::new(ErrorCode::MethodNotAllowed))
         .layer(from_fn(around_request))
         .with_state(state)
@@ -75,9 +80,15 @@ mod tests {
     use tokio::net::TcpListener;
     use tower::ServiceExt as _;
 
+    use crate::console::Console;
+
+    fn router(state: AppState) -> axum::Router {
+        super::router(state, Console::default())
+    }
+
     #[tokio::test]
     async fn an_unknown_address_or_method_is_an_error_like_any_other() {
-        let app = TestApp::with(super::router).await;
+        let app = TestApp::with(router).await;
         let user = app.admin().await;
         assert_eq!(user.get("/v1/nothing").await.error(), (404, "not_found"));
         let deleted = user.delete("/health").await;
@@ -86,7 +97,7 @@ mod tests {
 
     #[tokio::test]
     async fn it_is_ready_when_the_store_answers() {
-        let app = TestApp::with(super::router).await;
+        let app = TestApp::with(router).await;
         assert_eq!(app.stranger().get("/ready").await.status, 200);
         assert_eq!(app.stranger().get("/health").await.status, 200);
     }
@@ -109,7 +120,7 @@ mod tests {
             clock: Clock::default(),
         };
         let request = Request::get("/ready").body(Body::empty()).unwrap();
-        let answer = super::router(state).oneshot(request).await.unwrap();
+        let answer = router(state).oneshot(request).await.unwrap();
         assert_eq!(answer.status(), 503);
         assert!(answer.headers().contains_key("x-request-id"));
     }

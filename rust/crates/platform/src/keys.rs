@@ -31,6 +31,16 @@ pub(crate) fn api_key(hash: &str) -> String {
     format!("api-key/{hash}")
 }
 
+/// An account. Its name is the one it signs in with, in small letters.
+pub(crate) fn account(name: &str) -> String {
+    format!("account/{name}")
+}
+
+/// A session, found by the hash of its cookie.
+pub(crate) fn session(hash: &str) -> String {
+    format!("session/{hash}")
+}
+
 /// A value that the cluster has once.
 pub(crate) fn cluster(name: &str) -> String {
     format!("cluster/{name}")

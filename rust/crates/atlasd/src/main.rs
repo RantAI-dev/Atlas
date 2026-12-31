@@ -1,22 +1,26 @@
 //! The Atlas service.
 //!
 //! ```text
-//! atlasd                      serve
-//! atlasd openapi              print what the API offers
-//! atlasd key <role> <name>    make an API key and print it; the role is viewer, developer or admin
-//! atlasd image <name> <file>  add a qcow2 that VMs start from, and print its id
+//! atlasd                        serve
+//! atlasd openapi                print what the API offers
+//! atlasd key <role> <name>      make an API key and print it; the role is viewer, developer or admin
+//! atlasd account <role> <name>  make an account for the console; the password is read from the input
+//! atlasd image <name> <file>    add a qcow2 that VMs start from, and print its id
 //! ```
 
 mod agent_socket;
 mod app;
 mod config;
+mod console;
 
 use std::error::Error;
 use std::io::Write as _;
 use std::path::Path;
 use std::process::ExitCode;
 
-use platform::{AppState, Clock, Role, Store, built_in_project, issue_api_key};
+use platform::{
+    AppState, Clock, Role, Secret, Store, add_account, built_in_project, issue_api_key,
+};
 use serde::Deserialize as _;
 use serde::de::IntoDeserializer as _;
 use serde::de::value::Error as BadValue;
@@ -24,6 +28,7 @@ use tokio::signal::unix::{SignalKind, signal};
 
 use crate::agent_socket::Listener;
 use crate::config::Config;
+use crate::console::Console;
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -32,6 +37,7 @@ async fn main() -> ExitCode {
         [_] => Command::Serve,
         [_, command] if command == "openapi" => Command::OpenApi,
         [_, command, role, name] if command == "key" => Command::Key { role, name },
+        [_, command, role, name] if command == "account" => Command::Account { role, name },
         [_, command, name, file] if command == "image" => Command::Image {
             name,
             file: Path::new(file),
@@ -39,7 +45,8 @@ async fn main() -> ExitCode {
         _ => {
             writeln!(
                 std::io::stderr(),
-                "usage: atlasd [openapi | key <viewer|developer|admin> <name> | image <name> <file>]"
+                "usage: atlasd [openapi | key <role> <name> | account <role> <name> | image <name> <file>]\n\
+                 A role is viewer, developer or admin. The password of an account is read from the input."
             )
             .ok();
             return ExitCode::from(2);
@@ -57,6 +64,7 @@ enum Command<'a> {
     Serve,
     OpenApi,
     Key { role: &'a str, name: &'a str },
+    Account { role: &'a str, name: &'a str },
     Image { name: &'a str, file: &'a Path },
 }
 
@@ -65,6 +73,7 @@ async fn run(command: Command<'_>) -> Result<(), Box<dyn Error>> {
         Command::Serve => return serve(Config::from_env()?).await,
         Command::OpenApi => app::description().to_pretty_json()?,
         Command::Key { role, name } => new_key(&Config::from_env()?, role, name).await?,
+        Command::Account { role, name } => new_account(&Config::from_env()?, role, name).await?,
         Command::Image { name, file } => new_image(&Config::from_env()?, name, file).await?,
     };
     writeln!(std::io::stdout(), "{text}")?;
@@ -73,6 +82,7 @@ async fn run(command: Command<'_>) -> Result<(), Box<dyn Error>> {
 
 async fn serve(config: Config) -> Result<(), Box<dyn Error>> {
     logs::start(&config.log_level)?;
+    let console = Console::read(config.console.as_deref())?;
     let state = state(&config).await?;
     let listener = tokio::net::TcpListener::bind(config.listen).await?;
     let (mut terminate, mut interrupt) = (
@@ -82,12 +92,13 @@ async fn serve(config: Config) -> Result<(), Box<dyn Error>> {
     let agent = Listener::bind(&config.agent_socket, &config.agent_account)?;
     tracing::info!(listen = %listener.local_addr()?, "serving");
     let agent = agent_socket::serve(state.clone(), agent);
-    let requests = axum::serve(listener, app::router(state)).with_graceful_shutdown(async move {
-        tokio::select! {
-            _ = terminate.recv() => {}
-            _ = interrupt.recv() => {}
-        }
-    });
+    let requests =
+        axum::serve(listener, app::router(state, console)).with_graceful_shutdown(async move {
+            tokio::select! {
+                _ = terminate.recv() => {}
+                _ = interrupt.recv() => {}
+            }
+        });
     // The agent is always connected, so nobody waits for it at the end.
     tokio::select! {
         ended = requests => ended?,
@@ -104,15 +115,43 @@ async fn state(config: &Config) -> Result<AppState, Box<dyn Error>> {
     })
 }
 
-async fn new_key(config: &Config, role: &str, name: &str) -> Result<String, Box<dyn Error>> {
-    let role: Result<Role, BadValue> = Role::deserialize(role.into_deserializer());
-    let (role, state) = (role?, state(config).await?);
+fn role(role: &str) -> Result<Role, BadValue> {
+    Role::deserialize(role.into_deserializer())
+}
+
+async fn new_key(
+    config: &Config,
+    name_of_role: &str,
+    name: &str,
+) -> Result<String, Box<dyn Error>> {
+    let (role, state) = (role(name_of_role)?, state(config).await?);
     let made = async {
         let project = built_in_project(&state).await?;
         issue_api_key(&state, project, role, name).await
     };
     made.await
         .map_err(|error| format!("no key was made: {}", error.code().as_str()).into())
+}
+
+/// The password comes from the input: an argument is seen by everybody on the server, and kept by the shell.
+async fn new_account(
+    config: &Config,
+    name_of_role: &str,
+    name: &str,
+) -> Result<String, Box<dyn Error>> {
+    let role = role(name_of_role)?;
+    let mut password = String::new();
+    std::io::stdin().read_line(&mut password)?;
+    let password = Secret::new(password.trim_end_matches(['\r', '\n']).to_owned());
+    let state = state(config).await?;
+    let made = async {
+        let project = built_in_project(&state).await?;
+        add_account(&state, project, role, name, password).await
+    };
+    // The details name each field that is wrong, and never its value.
+    made.await
+        .map_err(|error| format!("no account was made: {error}"))?;
+    Ok(format!("{name} can sign in"))
 }
 
 async fn new_image(config: &Config, name: &str, file: &Path) -> Result<String, Box<dyn Error>> {

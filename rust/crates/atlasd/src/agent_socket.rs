@@ -98,7 +98,7 @@ mod tests {
     }
 
     async fn call(uid_that_may: impl Fn(u32) -> u32) -> Result<(), tonic::Status> {
-        let app = TestApp::with(crate::app::router).await;
+        let app = TestApp::new(features::router()).await;
         let folder = std::env::temp_dir().join(format!(
             "atlas-{}",
             app.state.clock.now().0.timestamp_nanos_opt().unwrap()

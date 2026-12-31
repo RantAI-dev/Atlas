@@ -58,6 +58,7 @@ impl Api {
         self.operations
             .iter()
             .filter(|one| one.method == "POST" && !one.path.contains('{') && one.body.is_some())
+            .filter(|one| one.path != super::SESSION)
     }
 
     pub(super) fn has(&self, method: &str, path: &str) -> bool {

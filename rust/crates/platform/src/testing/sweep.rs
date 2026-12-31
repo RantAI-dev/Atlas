@@ -13,6 +13,9 @@ use self::samples::{Api, Made, NOBODY, Operation};
 use super::{TestApp, TestResponse, TestUser};
 use crate::{AppState, ProjectId, Role};
 
+/// Signing in and out is for everybody, and makes no record. Its feature tests who may do it.
+const SESSION: &str = "/v1/session";
+
 /// Everything that is wrong with these endpoints, each with how to fix it. Empty: nothing was found.
 pub async fn run(router: fn() -> OpenApiRouter<AppState>) -> Vec<String> {
     run_with(router, async |_, _| Vec::new()).await
@@ -108,7 +111,8 @@ async fn viewers(
     problems: &mut Vec<String>,
 ) {
     let viewer = app.with_role(Role::Viewer, admin).await;
-    for operation in api.operations.iter().filter(|one| one.method != "GET") {
+    let changes = |one: &&Operation| one.method != "GET" && one.path != SESSION;
+    for operation in api.operations.iter().filter(changes) {
         let Operation { method, path, .. } = operation;
         let at = made
             .path_of(operation)

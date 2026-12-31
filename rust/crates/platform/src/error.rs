@@ -27,6 +27,15 @@ impl AppError {
         Self(ApiError::new(ErrorCode::Conflict).message(message))
     }
 
+    /// A sign-in that failed. It does not say whether the account exists.
+    #[must_use]
+    pub(crate) fn wrong_sign_in() -> Self {
+        Self(
+            ApiError::new(ErrorCode::Unauthenticated)
+                .message("The account or the password is not right."),
+        )
+    }
+
     /// One bad query or path parameter. For a body, use [`crate::Check`].
     #[must_use]
     pub fn field(name: &str, message: &str) -> Self {
@@ -67,6 +76,13 @@ impl AppError {
     #[must_use]
     pub const fn code(&self) -> ErrorCode {
         self.0.code
+    }
+}
+
+/// For the person at a command line: what the response says, on one line.
+impl std::fmt::Display for AppError {
+    fn fmt(&self, to: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(to)
     }
 }
 

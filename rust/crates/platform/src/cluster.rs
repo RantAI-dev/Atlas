@@ -55,8 +55,7 @@ impl Store {
     }
 
     pub async fn cluster<V: ClusterValue>(&self) -> ApiResult<Option<V>> {
-        let found = self.range(&keys::cluster(V::NAME), None).await?;
-        found.kvs.first().map(|one| decode(one.value())).transpose()
+        self.value(&keys::cluster(V::NAME)).await
     }
 }
 
