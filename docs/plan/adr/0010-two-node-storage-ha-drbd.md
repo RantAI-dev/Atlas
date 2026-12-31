@@ -1,6 +1,6 @@
 # ADR-0010: Two-node storage HA with DRBD 9 and a diskless tiebreaker
 
-- Status: proposed (the brief left this open; awaiting the owner — [15](../15-risks-and-open-questions.md) Q-1)
+- Status: accepted by the owner on 31 December 2026, if the trial with cut cables passes (feature 26 on the product map)
 - Date: 2026-12-11
 - Deciders: owner
 

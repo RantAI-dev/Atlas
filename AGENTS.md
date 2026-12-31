@@ -52,7 +52,8 @@ Then `scripts/gen-api.sh`: it writes the types the console uses. **The console**
 | One screen's tests | `cd web && bun test <name>` |
 | Does it work when the product runs | `scripts/verify.sh` (drives the flows, keeps evidence in `.evidence/`) |
 | What "done" means for a feature | `scripts/spec.sh list` · `scripts/spec.sh examples <slug>` · `scripts/feature-map.sh list` |
-| Every feature Atlas will have, in order | `scripts/product-map.sh list` |
+| Every feature Atlas will have, in order, and what each needs first | `scripts/product-map.sh list` |
+| What the owner still has to decide | `scripts/product-map.sh decisions` |
 
 ## Where code lives
 
@@ -67,6 +68,7 @@ Then `scripts/gen-api.sh`: it writes the types the console uses. **The console**
   a screen, `features/<name>/`, `app/` colours, menu and routes. `example/` is the feature to copy, and never shipped.
 - `verify/` — the flows in a browser: Atlas on a whole server with real VMs, and the example.
 - `docs/specs/` — what is to be built, as examples of done. Approved by merging.
+- `docs/briefs/` — one page for each feature without a spec. A spec starts from it; nothing is built from it.
 - `docs/features/` — the feature map: where each feature is and what must be true.
 - `docs/plan/v1.md` — what v1 is. `docs/plan/product-map.md` — all its features, in the order of building. The rest of `docs/plan/`: see Traps.
 - `CubeSandbox/` is somebody else's code, read for reference. It is not part of this repository.
@@ -76,7 +78,7 @@ Then `scripts/gen-api.sh`: it writes the types the console uses. **The console**
 `scripts/check.sh` and CI fail on these. A rule that exists only as a sentence here will be broken.
 
 1. The product map adds up, every capability in `docs/plan/coverage.tsv` has a decision, and every spec names its
-   feature on the map (`scripts/product-map.sh check`).
+   feature on the map. A feature without a spec has one brief (`scripts/product-map.sh check`).
 2. Every spec has checkable examples, an answer for each risk and no open question (`scripts/spec.sh check`).
 3. `.git/info/private-words`, if this machine has one, lists words that must not be committed. The
    pre-commit hook fails on them.
@@ -142,7 +144,8 @@ once a lint rule or a test catches it.
 
 - You were asked to take a feature from an idea to a merged change, or do not know which step is
   next: load the `feature` skill. Its steps are `spec`, `slice`, `orchestrate`, `verify`, `improve`.
-- A person wants something that is not written down yet: load the `spec` skill. Build nothing.
+- A person wants something that has no spec yet: read its brief in `docs/briefs/`, then load the `spec` skill.
+  Build nothing.
 - You were asked to check that a change works in the running product: you are the **verifier**.
   Load the `verify` skill. You do not verify code you wrote.
 - The owner or a reviewer corrected something: log it with `scripts/corrections.sh add`. When it

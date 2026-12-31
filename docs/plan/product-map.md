@@ -58,7 +58,7 @@ Four waves. After each one there is something to show and try.
 | 12 | Terminal and guest agent | Virtual machines | A text terminal in the browser; the VM's address and real memory use; copies that are consistent; a VM that waits for another at the start |
 | 13 | Windows Server | Virtual machines | Install it from its ISO without hunting for drivers, with Secure Boot and a TPM |
 | 14 | Import a VM | Moving in | Upload a VMDK, OVA or qcow2 and start it; download a VM to take it elsewhere |
-| 15 | Backup and restore | Protection | A schedule, a target on S3 or NFS, copies that nobody can delete for a time, and a restore that has been tried; the same for Atlas itself |
+| 15 | Backup and restore | Protection | A schedule, a target on S3 or NFS, copies on S3 that nobody can delete for a time, and a restore that has been tried; the same for Atlas itself |
 | 16 | External storage | Storage | Use the NFS or iSCSI storage the company already owns |
 | 17 | Firewall and a way in | Networks | Rules for each VM or group; publish a port or give a VM an office address |
 
