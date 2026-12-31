@@ -8,11 +8,12 @@ use tokio::process::Command;
 use uuid::Uuid;
 
 use crate::Programs;
+use crate::short_id::{from_short_id, short_id};
 
 const PATIENCE: Duration = Duration::from_secs(10);
 
 pub(crate) fn unit_name(id: Uuid) -> String {
-    format!("atlas-vm@{id}.service")
+    format!("atlas-vm@{}.service", short_id(id))
 }
 
 /// Runs a program and gives back what it said on stdout. On failure the error carries what the
@@ -60,10 +61,15 @@ fn truncate(text: &str) -> String {
 /// One that is only starting or stopping has a process too. One that ended is not listed.
 pub(crate) async fn active(programs: &Programs) -> Result<HashSet<Uuid>, String> {
     let arguments = ["show", "--property=Id,ActiveState", "atlas-vm@*.service"];
-    let shown = run(&programs.systemctl, &arguments);
-    let shown = tokio::time::timeout(PATIENCE, shown).await;
-    let shown = shown.map_err(|error| format!("systemctl: {error}"))??;
+    let shown = ask(programs, &arguments).await?;
     Ok(parse_active(&shown))
+}
+
+/// A systemd that does not answer is a failure like any other: it is logged, and tried again.
+async fn ask(programs: &Programs, arguments: &[&str]) -> Result<String, String> {
+    let answer = run(&programs.systemctl, arguments);
+    let answer = tokio::time::timeout(PATIENCE, answer).await;
+    answer.map_err(|error| format!("systemctl: {error}"))?
 }
 
 pub(crate) fn parse_active(shown: &str) -> HashSet<Uuid> {
@@ -83,17 +89,13 @@ pub(crate) fn parse_active(shown: &str) -> HashSet<Uuid> {
 }
 
 fn unit_id(unit: &str) -> Option<Uuid> {
-    let id = unit.strip_prefix("atlas-vm@")?.strip_suffix(".service")?;
-    Uuid::parse_str(id).ok()
+    from_short_id(unit.strip_prefix("atlas-vm@")?.strip_suffix(".service")?)
 }
 
 pub(crate) async fn start(programs: &Programs, id: Uuid) -> Result<(), String> {
-    run(
-        &programs.systemctl,
-        &["start", "--no-ask-password", &unit_name(id)],
-    )
-    .await?;
-    Ok(())
+    // When the VM was started all the same, the next look finds it on.
+    let arguments = ["start", "--no-ask-password", &unit_name(id)];
+    ask(programs, &arguments).await.map(drop)
 }
 
 #[cfg(test)]
@@ -101,8 +103,8 @@ mod tests {
     use super::*;
     use crate::test_support;
 
-    const ID: &str = "11111111-1111-1111-1111-111111111111";
-    const OTHER: &str = "22222222-2222-2222-2222-222222222222";
+    const ID: &str = "0h248h248h248h248h248h248h";
+    const OTHER: &str = "1248h248h248h248h248h248h2";
 
     #[test]
     fn only_active_vm_units_are_active() {
@@ -112,7 +114,7 @@ mod tests {
              Id=other.service\nActiveState=active\n"
         );
         let on = |state: &str| parse_active(&shown.replace("STATE", state));
-        let one = HashSet::from([Uuid::parse_str(ID).unwrap()]);
+        let one = HashSet::from([from_short_id(ID).unwrap()]);
         for state in ["active", "activating", "deactivating"] {
             assert_eq!(on(state), one, "{state}");
         }
@@ -138,14 +140,24 @@ mod tests {
             systemctl: script.to_string_lossy().into_owned(),
             ..Programs::default()
         };
-        start(&programs, Uuid::parse_str(ID).unwrap())
-            .await
-            .unwrap();
+        start(&programs, from_short_id(ID).unwrap()).await.unwrap();
         let calls = std::fs::read_to_string(&log).unwrap();
         assert_eq!(
             calls,
             format!("start\n--no-ask-password\natlas-vm@{ID}.service\n")
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_systemd_that_does_not_answer_is_not_waited_for_for_ever() {
+        let dir = test_support::TempDir::new("systemd-hangs");
+        let script = test_support::write_script(dir.path(), "systemctl", "#!/bin/sh\nsleep 600\n");
+        let programs = Programs {
+            systemctl: script.to_string_lossy().into_owned(),
+            ..Programs::default()
+        };
+        assert!(start(&programs, from_short_id(ID).unwrap()).await.is_err());
+        assert!(active(&programs).await.is_err());
     }
 
     #[tokio::test]

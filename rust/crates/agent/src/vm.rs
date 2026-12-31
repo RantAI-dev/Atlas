@@ -1,10 +1,10 @@
 //! What a `DesiredVm` from `atlasd` becomes after it is checked again, and the files of a VM.
 //!
 //! The guest is hostile and QEMU may be taken over. QEMU's process can write in the VM's folder
-//! (it has this agent's group), so nothing here follows a symbolic link in that folder, and the
+//! (it has this agent's group), so nothing here follows a symbolic link in that folder, and
 //! what is only the agent's is kept next to it, where the VM's unit cannot see it
-//! (`atlas-vm@.service` shows QEMU only its own folder): `vms/<id>.started`, the generation that
-//! was started, and `vms/<id>.<file>.part`, a file that is still being made.
+//! (`atlas-vm@.service` shows QEMU only its own folder): `vms/<short id>.started`, the generation that
+//! was started, and `vms/<short id>.<file>.part`, a file that is still being made.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -17,6 +17,7 @@ use uuid::Uuid;
 
 use crate::converge::Facts;
 use crate::qemu;
+use crate::short_id::{from_short_id, short_id};
 
 /// A desired VM whose every field passed the checks of [`validate`].
 #[derive(Clone)]
@@ -126,7 +127,7 @@ fn valid_password_hash(hash: &str) -> bool {
 }
 
 pub(crate) fn vm_dir(data: &Path, id: Uuid) -> PathBuf {
-    data.join("vms").join(id.to_string())
+    data.join("vms").join(short_id(id))
 }
 
 pub(crate) fn image_path(data: &Path, image_id: Uuid) -> PathBuf {
@@ -135,7 +136,7 @@ pub(crate) fn image_path(data: &Path, image_id: Uuid) -> PathBuf {
 
 /// Outside the VM's folder, so QEMU cannot change it: see the module comment.
 pub(crate) fn started_path(data: &Path, id: Uuid) -> PathBuf {
-    data.join("vms").join(format!("{id}.started"))
+    data.join("vms").join(format!("{}.started", short_id(id)))
 }
 
 fn is_regular_file(path: &Path) -> bool {
@@ -191,7 +192,7 @@ pub(crate) fn write_started(data: &Path, id: Uuid, generation: u64) -> Result<()
     write_atomic(&part, &started_path(data, id), content.as_bytes())
 }
 
-/// The ids of the VM folders that are there, in canonical form. Files (the `.started` records)
+/// The ids of the VM folders that are there. Files (the `.started` records)
 /// and anything that is not a real folder are not VMs.
 pub(crate) fn vm_folders(data: &Path) -> Vec<Uuid> {
     let Ok(entries) = fs::read_dir(data.join("vms")) else {
@@ -204,10 +205,7 @@ pub(crate) fn vm_folders(data: &Path) -> Vec<Uuid> {
             .symlink_metadata()
             .is_ok_and(|metadata| metadata.is_dir());
         let name = entry.file_name().to_string_lossy().into_owned();
-        if is_dir
-            && let Ok(id) = Uuid::parse_str(&name)
-            && id.to_string() == name
-        {
+        if is_dir && let Some(id) = from_short_id(&name) {
             ids.push(id);
         }
     }
@@ -254,7 +252,8 @@ pub(crate) fn remove_part(path: &Path) -> Result<(), String> {
 
 /// Where a file of a VM is made before it is moved to its place, complete.
 pub(crate) fn part_path(data: &Path, id: Uuid, file: &str) -> PathBuf {
-    data.join("vms").join(format!("{id}.{file}.part"))
+    data.join("vms")
+        .join(format!("{}.{file}.part", short_id(id)))
 }
 
 pub(crate) fn write_args(data: &Path, vm: &VmSpec) -> Result<(), String> {
@@ -469,24 +468,19 @@ mod tests {
     }
 
     #[test]
-    fn folders_are_found_by_canonical_id_only() {
+    fn only_folders_with_the_name_of_a_vm_are_found() {
         let data = TempDir::new("vm-folders");
         let checked = spec();
         ensure_folder(data.path(), checked.id).unwrap();
         write_started(data.path(), checked.id, 1).unwrap();
         fs::create_dir(data.path().join("vms/not-a-vm")).unwrap();
-        let other = data.path().join("vms/44444444-4444-4444-4444-444444444444");
-        fs::create_dir(&other).unwrap();
+        let other = Uuid::parse_str("44444444-4444-4444-4444-444444444444").unwrap();
+        fs::create_dir(data.path().join("vms").join(other.to_string())).unwrap();
+        ensure_folder(data.path(), other).unwrap();
         let mut found = vm_folders(data.path());
         found.sort();
         // The `.started` file next to it is not a folder.
-        assert_eq!(
-            found,
-            vec![
-                checked.id,
-                Uuid::parse_str("44444444-4444-4444-4444-444444444444").unwrap()
-            ]
-        );
+        assert_eq!(found, [checked.id, other]);
     }
 
     #[test]

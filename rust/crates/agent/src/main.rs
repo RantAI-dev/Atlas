@@ -8,6 +8,7 @@ mod disk;
 mod qemu;
 mod qmp;
 mod seed;
+mod short_id;
 mod systemd;
 mod vm;
 
@@ -442,8 +443,10 @@ mod tests {
     const SYSTEMCTL: &str = "#!/bin/sh\n[ -e HERE/broken ] && exit 1\n\
         if [ \"$1\" = start ]; then sleep 0.1; echo \"$3\" >> HERE/started; echo \"$3\" > HERE/on; exit; fi\n\
         while read -r unit; do printf 'Id=%s\\nActiveState=active\\n\\n' \"$unit\"; done < HERE/on\n";
-    const MAKE_LAST: &str =
-        "#!/bin/sh\nfor last; do :; done\n[ \"$1\" = resize ] || echo disk > \"$last\"\n";
+    /// An image with the content `slow` takes long, and `no-disk` makes every disk fail.
+    const MAKE_LAST: &str = "#!/bin/sh\nfor last; do from=$image; image=$last; done\n\
+        [ \"$1\" = convert ] && echo \"$last\" >> HERE/tried\n[ -e HERE/no-disk ] && exit 1\n\
+        [ \"$1\" = resize ] && exit\ngrep -q slow \"$from\" && sleep 600\necho disk > \"$last\"\n";
     const MAKE_OUTPUT: &str = "#!/bin/sh\necho seed > \"$9\"\n";
 
     fn server() -> Server {
@@ -514,7 +517,7 @@ mod tests {
         }
         assert_eq!(server.states(), [VmState::Stopped]);
         let started = std::fs::read_to_string(server.folder.path().join("started")).unwrap();
-        assert_eq!(started, format!("atlas-vm@{}.service\n", server.vm.id));
+        assert_eq!(started, format!("{}\n", systemd::unit_name(server.vm.id)));
     }
 
     #[tokio::test]
@@ -540,6 +543,49 @@ mod tests {
         server.look().await;
         assert_eq!(server.states(), [VmState::Preparing]);
         assert!(server.agent.in_flight.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_disk_that_takes_long_does_not_hold_up_another_vm() {
+        let mut server = server();
+        let mut slow = server.vm.clone();
+        (slow.id, slow.image_id) = (Uuid::from_u128(5), Uuid::from_u128(6));
+        let image = vm::image_path(server.folder.path(), slow.image_id);
+        std::fs::write(image, "slow").unwrap();
+        let vms = [slow.clone(), server.vm.clone()];
+        while vm::read_started(server.folder.path(), server.vm.id).is_none() {
+            server.agent.pass(&vms, &server.to_atlasd).await;
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert!(server.agent.in_flight.contains_key(&slow.id));
+    }
+
+    #[tokio::test]
+    async fn a_step_that_fails_waits_and_is_then_done() {
+        let mut server = server();
+        server.write("no-disk", "");
+        while server.agent.retries.is_empty() {
+            server.look().await;
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        for _ in 0..5 {
+            server.look().await;
+        }
+        let tried = std::fs::read_to_string(server.folder.path().join("tried")).unwrap();
+        assert_eq!(tried.lines().count(), 1, "it did not wait: {tried}");
+        assert_eq!(server.states(), [VmState::Preparing]);
+
+        std::fs::remove_file(server.folder.path().join("no-disk")).unwrap();
+        let waited = tokio::time::Instant::now();
+        server.until_started().await;
+        assert!(waited.elapsed() < Duration::from_secs(10));
+        assert!(
+            server
+                .agent
+                .retries
+                .values()
+                .all(|retry| retry.failures == 0)
+        );
     }
 
     #[test]

@@ -9,15 +9,22 @@
     reason = "test code outside a #[test] function; a test has no Config"
 )]
 
+use std::io::Write as _;
+use std::net::TcpStream;
 use std::process::{Command, Output};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+/// One test at a time has the server: E39 takes Atlas away for a while.
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
 struct Server {
     address: String,
     key: String,
+    _turn: MutexGuard<'static, ()>,
 }
 
 /// `scripts/dev-server.sh <args>`, on the server that is there.
@@ -39,12 +46,17 @@ fn run(args: &[&str]) -> String {
 
 impl Server {
     fn new() -> Self {
+        let turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
         let address =
             std::env::var("ATLAS_SERVER").expect("run this with scripts/check.sh --part server");
         let made = dev_server(&["atlasd", "key", "developer", "test"]);
         assert!(made.status.success(), "{made:?}");
         let key = String::from_utf8(made.stdout).unwrap().trim().to_owned();
-        Self { address, key }
+        Self {
+            address,
+            key,
+            _turn: turn,
+        }
     }
 
     /// The status and the text of an answer.
@@ -104,6 +116,15 @@ impl Server {
         vm["state"].as_str().unwrap().to_owned()
     }
 
+    fn wait_until_ready(&self) {
+        let start = Instant::now();
+        while self.send("GET", "/ready", None).0 != 200 {
+            let waited = start.elapsed();
+            assert!(waited < Duration::from_secs(15), "Atlas is not back");
+            sleep(Duration::from_millis(100));
+        }
+    }
+
     fn wait_for(&self, id: &str, state: &str, at_most: Duration) {
         let start = Instant::now();
         while self.state(id) != state {
@@ -118,8 +139,18 @@ impl Server {
     }
 }
 
+/// What the unit and the folder of a VM are called on the server: its id with the digits 0-9a-v.
+fn short(id: &str) -> String {
+    let number = u128::from_str_radix(&id.replace('-', ""), 16).unwrap();
+    let digit = |place| u32::try_from(number >> (5 * place) & 31_u128).unwrap();
+    let digits = (0..26).rev().map(digit);
+    digits
+        .map(|digit| char::from_digit(digit, 32).unwrap())
+        .collect()
+}
+
 fn unit(id: &str) -> String {
-    format!("atlas-vm@{id}.service")
+    format!("atlas-vm@{}.service", short(id))
 }
 
 /// The process of a VM, or "0" when it has none.
@@ -131,6 +162,26 @@ fn process(id: &str) -> String {
         "--value",
         &unit(id),
     ])
+}
+
+/// Runs this as somebody who broke out of QEMU: with the account of that process, and seeing what it sees.
+fn succeeds_as(process: &str, command: &str) -> bool {
+    let id = |kind| run(&["ps", "-o", kind, "-p", process]);
+    let user = format!("--reuid={}", id("uid="));
+    let groups = format!("--groups={}", id("supgid="));
+    let group = format!("--regid={}", id("gid="));
+    let enter = ["run", "nsenter", "--mount", "--ipc", "--target", process];
+    let become_it = [
+        "setpriv",
+        &user,
+        &group,
+        &groups,
+        "--inh-caps=-all",
+        "--bounding-set=-all",
+        "--no-new-privs",
+    ];
+    let args = [&enter[..], &become_it, &["sh", "-c", command]].concat();
+    dev_server(&args).status.success()
 }
 
 /// The files on the server that contain this text, also the ones of running programs.
@@ -184,7 +235,7 @@ fn run_a_vm_e21_the_password_is_nowhere_and_its_hash_is_stored() {
     assert_eq!(files_with(password), "", "these files have the password");
     // The same search finds the hash, so it would have found the password.
     let with_hash = files_with("$6$");
-    assert!(with_hash.contains(&id), "{with_hash}");
+    assert!(with_hash.contains(&short(&id)), "{with_hash}");
     assert!(with_hash.contains("/etcd/"), "{with_hash}");
 }
 
@@ -215,13 +266,7 @@ fn run_a_vm_e39_vms_run_on_while_atlas_is_away_and_their_state_is_right_after() 
 
     run(&["systemctl", "start", "atlasd", "atlas-agent"]);
     let back = Instant::now();
-    while server.send("GET", "/ready", None).0 != 200 {
-        assert!(
-            back.elapsed() < Duration::from_secs(15),
-            "Atlas is not back"
-        );
-        sleep(Duration::from_millis(100));
-    }
+    server.wait_until_ready();
     let left = || Duration::from_secs(30).saturating_sub(back.elapsed());
     server.wait_for(&ends, "off", left());
     server.wait_for(&stays, "running", left());
@@ -230,4 +275,59 @@ fn run_a_vm_e39_vms_run_on_while_atlas_is_away_and_their_state_is_right_after() 
     sleep(Duration::from_secs(12));
     assert_eq!(server.state(&ends), "off");
     assert_eq!(process(&ends), "0");
+}
+
+#[test]
+fn a_vm_that_was_broken_out_of_reaches_no_other_vm() {
+    let server = Server::new();
+    let (bad, other) = (
+        server.create("broken-out", "a password 1"),
+        server.create("next-to-it", "a password 2"),
+    );
+    server.wait_for(&bad, "running", Duration::from_secs(60));
+    server.wait_for(&other, "running", Duration::from_secs(60));
+    let (from, to) = (process(&bad), process(&other));
+
+    let folder =
+        |process: &str, id: &str| format!("/proc/{process}/root/var/lib/atlas/vms/{}", short(id));
+    let (own, others) = (folder(&from, &bad), folder(&to, &other));
+    // The first ones show that the same commands work where they may.
+    for (command, may) in [
+        (format!("head -c 1 {own}/disk.raw"), true),
+        (format!("head -c 1 {others}/disk.raw"), false),
+        (format!("head -c 1 {others}/seed.iso"), false),
+        (format!(": >> {others}/disk.raw"), false),
+        (format!("ls /var/lib/atlas/vms/{}", short(&bad)), true),
+        (format!("ls /var/lib/atlas/vms/{}", short(&other)), false),
+        (format!("kill -0 {from}"), true),
+        (format!("kill -0 {to}"), false),
+        (": > /tmp/a-file".to_owned(), true),
+        (": > /dev/shm/a-file".to_owned(), false),
+        ("ls /dev/mqueue".to_owned(), false),
+    ] {
+        assert_eq!(succeeds_as(&from, &command), may, "{command}");
+    }
+}
+
+#[test]
+fn a_request_that_never_ends_does_not_keep_atlas_from_stopping() {
+    let server = Server::new();
+    let address = server.address.strip_prefix("http://").unwrap();
+    let mut half = TcpStream::connect(address).unwrap();
+    half.write_all(b"POST /v1/session HTTP/1.1\r\nHost: atlas\r\nContent-Length: 100\r\n\r\n{")
+        .unwrap();
+    let start = Instant::now();
+    run(&["systemctl", "stop", "atlasd"]);
+    let took = start.elapsed();
+    let ended = run(&[
+        "systemctl",
+        "show",
+        "--property=Result",
+        "--value",
+        "atlasd",
+    ]);
+    run(&["systemctl", "start", "atlasd"]);
+    server.wait_until_ready();
+    assert_eq!(ended, "success", "systemd had to kill it");
+    assert!(took < Duration::from_secs(8), "{took:?}");
 }

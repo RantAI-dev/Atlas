@@ -5,7 +5,7 @@ What an Atlas server has beside the two programs. *Install* will make Debian pac
 
 | File | What it does |
 |---|---|
-| `sysusers.d/atlas.conf` | The accounts: `atlas` for `atlasd`, `atlas-agent`, and `atlas-vm` for QEMU |
+| `sysusers.d/atlas.conf` | The accounts: `atlas` for `atlasd`, and `atlas-agent`. A VM gets its own from its unit |
 | `tmpfiles.d/atlas.conf` | The folders under `/var/lib/atlas`, and who may read them |
 | `systemd/atlas-vm@.service` | One VM. It holds everything that confines QEMU |
 | `polkit/50-atlas.rules` | Lets the agent start and stop units of that name, and nothing else |

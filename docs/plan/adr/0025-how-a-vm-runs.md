@@ -17,7 +17,7 @@ VMs belong to neither, so either can stop, crash or be updated while the VMs sta
 
 **systemd starts QEMU, not we.** The package installs one unit, `atlas-vm@.service`, and a polkit rule: the agent may
 start and stop units with that name and an id, and nothing else. The unit, which only root can change, holds the
-confinement: an account of its own for VMs, no network, no capabilities, only `/dev/kvm` and the folder of that VM, and a
+confinement: an account of its own for each VM, no network, no capabilities, only `/dev/kvm` and the folder of that VM, and a
 filter on system calls, beside QEMU's own filter. So for this there is no program of ours with root.
 
 **The agent is told what should be, not what to do.** It calls `atlasd` and gets the VMs that should be on this server,
@@ -69,7 +69,10 @@ from `qemu64` and its flags; and with `PrivatePIDs=` systemd 257 says that it ma
 
 - S1 can come without a network in the VM. The network needs root, and arrives with the VM's address in S3; closing
   it off is S4. A part with root of our own is decided there, if systemd and polkit cannot do it.
-- VMs share one account until then. The unit hides their folders and processes from each other.
+- Every VM has a Linux account of its own, which systemd makes when the VM starts (`DynamicUser=`). In the first build
+  they shared one, and the review of S1 showed what that allows: whoever breaks out of QEMU reads and writes the disks
+  of the other VMs through `/proc/<pid>/root`. The account is named after the VM and may have 31 characters, so on the
+  server a VM is called by its id written with 26 digits (0-9a-v).
 - The agent writes the arguments of QEMU to a file. In the trial systemd read it as root; in S1 the unit's own shell
   reads it, as the account of the VMs and already confined. The review of S1 has to attack that.
 - Tests need systemd and KVM. `scripts/dev-server.sh` will start the same container as in this trial, also in CI.

@@ -49,9 +49,9 @@ docker ps -a --filter label=atlas-server.checkout --format '{{.Names}}' | while 
     || docker rm --force --volumes "$old" >/dev/null
 done
 # What systemd needs to run units and to confine them. It is not --privileged: the devices of this machine
-# stay outside, except KVM.
+# stay outside, except KVM. SYS_PTRACE: root can look into a VM's process, as on a real server.
 docker run -d -t --name "$name" --hostname atlas --label "atlas-server.checkout=$root" \
-  --device /dev/kvm --cgroupns private --cap-add SYS_ADMIN --cap-add NET_ADMIN \
+  --device /dev/kvm --cgroupns private --cap-add SYS_ADMIN --cap-add NET_ADMIN --cap-add SYS_PTRACE \
   --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt writable-cgroups=true \
   --tmpfs /run --tmpfs /run/lock --tmpfs /tmp --volume /var/lib/atlas \
   --volume "$bin/atlasd:/opt/atlas/atlasd:ro" --volume "$bin/atlas-agent:/opt/atlas/atlas-agent:ro" \
@@ -70,5 +70,5 @@ docker exec "$name" sh -c 'chgrp kvm /dev/kvm && chmod 0660 /dev/kvm' || failed 
 address="http://$(docker port "$name" 8080/tcp | head -1)"
 for _ in $(seq 100); do curl --silent --fail --output /dev/null "$address/ready" && break; sleep 0.2; done
 curl --silent --fail --output /dev/null "$address/ready" || failed "Atlas did not start"
-"$0" atlasd image "Debian 13" /opt/debian-13.qcow2 >/dev/null || failed "the Debian image was not added"
+scripts/dev-server.sh atlasd image "Debian 13" /opt/debian-13.qcow2 >/dev/null || failed "the Debian image was not added"
 echo "$address"

@@ -4,7 +4,11 @@ Description=Atlas VM %i
 
 [Service]
 Type=exec
-User=atlas-vm
+# Every VM has an account of its own, which exists while the VM is on. With one account for all, a QEMU that was
+# broken out of could reach the disks of the others through /proc. Without User= they would all get the same one:
+# systemd names it after the part before the @. The group lets the agent talk to QEMU.
+DynamicUser=yes
+User=vm-%i
 Group=atlas-agent
 SupplementaryGroups=kvm
 UMask=0007
@@ -16,6 +20,8 @@ ExecStart=/bin/sh -fc 'exec /usr/bin/qemu-system-x86_64 $$(cat qemu.args)'
 # It sees its own folder, and neither the other VMs nor the sockets of the server.
 TemporaryFileSystem=/var/lib/atlas:ro /run:ro
 BindPaths=/var/lib/atlas/vms/%i
+# Everybody on the server may write there.
+InaccessiblePaths=/dev/shm /dev/mqueue
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
