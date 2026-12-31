@@ -65,6 +65,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh pr edit "${{ github.event.pull_request.number }}" --remove-label owner-approved
+      # The board is made from this line, so a pull request without it is work that nobody sees. The
+      # description is read now, not from the event: put it right, then run this job again. The script and
+      # the specs come from the base branch, for the reason given below, and -I keeps Python from loading
+      # a module that the pull request put beside the script.
+      - name: The description says which slice it is
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git checkout "origin/${{ github.base_ref }}" -- scripts/board.py scripts/spec.sh docs/specs ||
+            echo "The base branch has no board yet; using the one of this pull request."
+          gh pr view "${{ github.event.pull_request.number }}" --json body --jq .body | python3 -I scripts/board.py line
       - name: Merge lane
         # Nobody reads the diff, so a script decides who must say yes. The auto lane merges on green.
         # The owner lane needs the `owner-approved` label, given after reading the evidence in the

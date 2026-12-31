@@ -7,12 +7,15 @@
 #   scripts/spec.sh list                    every spec: its examples, slices, open questions, approval
 #   scripts/spec.sh check [slug...]         the shape of every spec, or of the named ones (the gate runs this)
 #   scripts/spec.sh examples <slug> [S<n>]  the examples, or only the ones that slice claims
+#   scripts/spec.sh slices <slug>           the slices: id, what a user can do after it, its examples, and
+#                                           each slice that must merge first, as <slug>:S<n>
 #   scripts/spec.sh ready <slug> [S<n>]     exit 0 when the spec is approved, sliced and has no open question
 #   scripts/spec.sh trace <slug> [S<n>] [test|verify]  where each example is checked: a test, a flow,
 #                                           or a person; with test or verify, only that kind
 #
 # A spec is docs/specs/<slug>.md, written from .agents/skills/spec/spec.md. An example is a row
 #   | E1 | positive / boundary / negative | situation → what must be true | test / verify / person |
+# A slice that waits for a slice of another spec names that spec: "S1 S3, run-a-vm S21".
 # A test or a flow covers an example by naming it: "<slug> E1" in the test's name. Between the parts,
 # and in place of the slug's hyphens, any of - _ . : / # or a space will do, in any letter case, so
 # `test("save-draft E1: ...")`, `fn save_draft_e1_...()` and `def test_save_draft_e1_...()` all count.
@@ -52,6 +55,9 @@ open_questions() {  # file -> how many. One question is a list item or a paragra
     END { print n + 0 }'
 }
 ids_in() { printf '%s' "$1" | grep -oE "$2[0-9]+" | sort -u || true; }
+needs() {  # slug, a "Depends on" cell -> <slug>:S<n>, one a line. A group with no slug means this spec
+  tr ',' '\n' <<<"$2" | awk -v own="$1" '{ of = own; for (i = 1; i <= NF; i++) if ($i ~ /^S[0-9]+$/) print of ":" $i; else if ($i != "-") of = $i }'
+}
 claimed() {  # file, optional slice -> the example ids the slices (or that slice) claim
   rows "$1" "Slices" S | awk -F'\t' -v s="${2:-}" 's == "" || $1 == s { print $3 }' | grep -oE 'E[0-9]+' | sort -u || true
 }
@@ -122,14 +128,21 @@ check_one() {  # slug -> prints each problem, returns 1 if there is one
     printf '%s\n' "$sl" | awk -F'\t' -v s="$slug" '{ n = gsub(/E[0-9]+/, "&", $3); if (n > 15) print "spec: " s ": note: slice " $1 " claims " n " examples. If they are not all edges of one behaviour, consider cutting it."
       if (n < 3 && tolower($2) !~ /^polish:/) thin = thin " " $1 }
       END { if (NR > 1 && thin != "") print "spec: " s ": note: few examples in" thin ". Each slice costs a build, a review and a verification: is it a path of its own, or an edge of another slice?" }'
-    local all_ex all_sl sid title exs deps d
+    local all_ex all_sl sid title exs deps d of
+    local own='S[0-9]+( S[0-9]+)*' other='[a-z0-9]+(-[a-z0-9]+)*'
     all_ex="$(printf '%s\n' "$ex" | cut -f1)"; all_sl="$(printf '%s\n' "$sl" | cut -f1)"
     while IFS=$'\t' read -r sid title exs deps _; do
       [ -n "$sid" ] || continue
       [ -n "$(ids_in "$exs" E)" ] || no "slice $sid claims no example. A slice with no example of done cannot be checked: give it one, or merge it into another slice."
       for e in $(ids_in "$exs" E); do grep -qx "$e" <<<"$all_ex" || no "slice $sid claims $e, which is not an example in this spec."; done
-      for d in $(ids_in "${deps:-}" S); do
-        [ "$d" != "$sid" ] && grep -qx "$d" <<<"$all_sl" || no "slice $sid depends on $d, which is not another slice of this spec."
+      grep -qxE -- "-|($own|$other $own)(, *$other $own)*" <<<"${deps:-}" || no "slice $sid depends on \"${deps:-}\". Write \"-\", or \"S1 S3\", or with a slice of another spec \"S1 S3, <its slug> S2\"."
+      for d in $(needs "$slug" "${deps:-}"); do
+        of="${d%%:*}"; d="${d#*:}"
+        if [ "$of" = "$slug" ]; then
+          [ "$d" != "$sid" ] && grep -qx "$d" <<<"$all_sl" || no "slice $sid depends on $d, which is not another slice of this spec."
+        elif [ ! -f "$dir/$of.md" ] || ! rows "$dir/$of.md" "Slices" S | cut -f1 | grep -x "$d" >/dev/null; then
+          no "slice $sid depends on $of $d, and there is no such slice. Write a slice of another spec as \"<its slug> S<n>\"."
+        fi
       done
     done <<<"$sl"
     # In the lean team the maker builds a plain screen, and the designer finishes it before the release.
@@ -163,6 +176,11 @@ case "$cmd" in
       want="$(claimed "$f" "$2")"; [ -n "$want" ] || { echo "spec: $s has no slice $2 with examples" >&2; exit 1; }
       rows "$f" "Examples of done" E | awk -F'\t' -v want="$want" 'BEGIN { split(want, w, "\n"); for (i in w) ok[w[i]] = 1 } ok[$1] { print $1 "\t" $2 "\t" $4 "\t" $3 }'
     else rows "$f" "Examples of done" E | awk -F'\t' '{ print $1 "\t" $2 "\t" $4 "\t" $3 }'; fi ;;
+  slices)
+    s="${1:?which spec? scripts/spec.sh list}"; file "$s"
+    while IFS=$'\t' read -r sid title exs deps _; do
+      [ -z "$sid" ] || printf '%s\t%s\t%s\t%s\n' "$sid" "$title" "$exs" "$(needs "$s" "${deps:-}" | paste -sd' ' -)"
+    done < <(rows "$dir/$s.md" "Slices" S) ;;
   ready)
     s="${1:?which spec? scripts/spec.sh list}"; file "$s"; f="$dir/$s.md"
     check_one "$s" || exit 1
@@ -195,5 +213,5 @@ case "$cmd" in
     done < <(rows "$f" "Examples of done" E)
     echo "trace: $s${slice:+ $slice}${only:+ ($only only)}: $covered covered, $missing missing, $person for a person"
     [ "$missing" -eq 0 ] || { echo "       Name each missing example in what checks it, for example \"$s E1: ...\": a test for 'test', a flow under verify/ for 'verify'."; exit 1; } ;;
-  *) sed -n '2,22p' scripts/spec.sh | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,25p' scripts/spec.sh | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

@@ -57,7 +57,8 @@ Before a worker starts, commit:
   overflow, ordering, error shapes, tenancy, money. They fail now and pass when the work is right.
 
 Add their paths to `.agents/protected-paths`. A worker's tests share its reading of the plan, so
-they cannot catch a misreading. Yours can. The worker starts from this commit.
+they cannot catch a misreading. Yours can. The worker starts from this commit. Open a draft pull request
+with it, from the template: its line `Slice: <slug> S<n>` shows others that the slice is taken.
 
 ## 4. Brief
 
@@ -99,12 +100,12 @@ slice has `verify` examples or changes what a user sees, start a verifier: one m
 
 ## 7. Integrate, one writer
 
-Merge worker branches one at a time. Run `scripts/check.sh` after each merge. Only you resolve
-conflicts. Open the pull request from the template and fill every section; Evidence gets the last
-line of each script above and of the verifier's handoff. Paste `scripts/merge-lane.sh <main>`:
-`auto` may merge on green, `owner` waits for the owner's label (always, with new protected tests).
+Merge worker branches one at a time. Run `scripts/check.sh` after each merge. Only you resolve conflicts. The
+pull request is ready when every section is filled; Evidence gets the last line of each script above and of the
+verifier's handoff. Paste `scripts/merge-lane.sh <main>`: `auto` may merge on green, `owner` waits for the
+owner's label (always, with new protected tests).
 
 ## 8. Close
 
 Before the merge, on the same branch, log each real review finding and each thing the verifier
-broke (`scripts/corrections.sh add`); one that is due goes to `improve`. Then update the tracker.
+broke (`scripts/corrections.sh add`); one that is due goes to `improve`. The board follows by itself.

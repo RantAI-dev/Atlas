@@ -433,9 +433,9 @@ Each slice brings its command and its MCP tool, as far as D32 allows them, and r
 
 | Slice | What a user can do after it | Examples | Depends on |
 |---|---|---|---|
-| S1 | Make a VM in the network of its project, closed to other projects and to the office | E2 E3 E14 E16 E21 E47 E51 E70 | - |
+| S1 | Make a VM in the network of its project, closed to other projects and to the office | E2 E3 E14 E16 E21 E47 E51 E70 | sign-in-and-projects S4 |
 | S2 | Update a server whose VMs are on, and lose no network when a part of Atlas fails | E64 E66 E67 E68 E69 | S1 |
-| S3 | Make a private network and put VMs in it | E1 E4 E5 E6 E7 E73 E74 E82 E84 | S2 |
+| S3 | Make a private network and put VMs in it | E1 E4 E5 E6 E7 E73 E74 E82 E84 | S2, sign-in-and-projects S16 S17 |
 | S4 | See the cables of the server, and which one is pulled out | E55 E61 E63 | S2 |
 | S5 | Use the cable of Atlas for VMs too, and get the old setting back when it goes wrong | E56 E57 E58 E59 E76 | S4 |
 | S6 | Connect a VLAN of the office and give it to a project | E23 E25 E28 E29 E35 E36 E46 E75 E87 E91 | S3 S5 |

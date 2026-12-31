@@ -13,8 +13,8 @@ You may and should start delegates of your own with `delegate_task`: workers for
 when you need anchors, a first-pass reviewer. Worker model: <default worker>. Reviewer model:
 <a pool model that did not write the code>.
 
-If the repository has a `BACKLOG.md`, the pull request also updates this item's row there: status
-and pull request number. Do not touch any tracker outside the repository; the desk does that.
+Open the pull request as a draft when the work starts, with the line `Slice: <slug> S<n>` in its
+description, and mark it ready when it is. The board follows from that. Do not touch any tracker.
 
 You are done when a pull request is open from the template with every section filled, or when you
 are blocked. Do not merge. Do not message the owner; the desk does that.

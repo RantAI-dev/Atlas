@@ -194,6 +194,12 @@ if [ -z "$only" ] || [ "$only" = repo ]; then
     ran+=("map")
   fi
 
+  # The board follows from the specs and the pull requests, by rules that nobody would see break.
+  if [ "$mode" != staged ]; then
+    if python3 -m unittest discover -s scripts/tests -p '*_test.py' >"$log" 2>&1; then echo "check: board ok"; else cat "$log"; failed+=("board"); fi
+    ran+=("board")
+  fi
+
   # The ratchet: counts that may fall but never rise. Skipped in the fast pre-commit mode.
   if [ "$mode" != staged ] && [ -x scripts/ratchet.sh ] && grep -qEv '^[[:space:]]*(#|$)' .agents/ratchet.tsv 2>/dev/null; then
     if scripts/ratchet.sh >"$log" 2>&1; then echo "check: ratchet ok"; else cat "$log"; failed+=("ratchet"); fi

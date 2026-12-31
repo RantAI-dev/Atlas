@@ -1,6 +1,6 @@
 ---
 name: slice
-description: Cut an approved spec into small slices that each go through every layer and can be checked on their own - put the thinnest end-to-end path first, give every example of done to the slice that makes it true, and write the slices into the spec and into BACKLOG.md when the project has one. Use after a spec is approved, or when asked to break a feature, a spec or a PRD into tickets, tasks or issues.
+description: Cut an approved spec into small slices that each go through every layer and can be checked on their own - put the thinnest end-to-end path first, give every example of done to the slice that makes it true, and write the slices into the spec. Use after a spec is approved, or when asked to break a feature, a spec or a PRD into tickets, tasks or issues.
 ---
 
 # Slice
@@ -38,7 +38,7 @@ path needs, in every layer: screen, endpoint, logic, data.
   that needs it.
 - **Clearing the way comes first.** If the code must be reshaped before the feature fits, that is
   a slice of its own with no behaviour change, built before the others. It claims no example, so
-  it is not in this table: put it on the backlog as a refactor, and make S1 depend on its merge.
+  it is not in this table: make it a pull request of its own (`Slice: none, <why>`), merged before S1 starts.
 - **The riskiest slice goes early**: a new integration, a limit that may not be reachable.
 
 ## 3. Size
@@ -77,14 +77,14 @@ Slices that do not depend on each other and touch different files can be built s
 Then `scripts/spec.sh check <slug>`. It fails when an example has no slice, when a slice has no
 example, or when a slice depends on one that does not exist.
 
-If the project keeps a `BACKLOG.md` (`scripts/backlog.sh file`), add one row per slice with the
-status Todo, in the columns the file already has: a new id in the project's scheme, the slice's
-sentence as the title, and `spec: <slug> S1` in the row, so the desk and the lead can find the
-examples with `scripts/spec.sh examples <slug> S1`. With no backlog file, the table is the list.
+A slice that waits for another spec names it after a comma: `S1 S3, run-a-vm S21`. Write that in the
+table and not only in a sentence, because `scripts/board.py` tells people from the table what can start.
+
+The table is the list of work. There is no second list: the board and the Lark base are made from it.
 
 ## 6. Hand over
 
-Open a pull request with the spec's Slices table and the backlog rows. It is in the owner lane,
+Open a pull request with the spec's Slices table. It is in the owner lane,
 because the spec is protected: the owner approves the cut as they approved the spec. After the
 merge `scripts/spec.sh ready <slug>` passes, and each slice is built in a fresh thread with the
 `orchestrate` skill, in the order of the table.

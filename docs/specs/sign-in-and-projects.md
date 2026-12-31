@@ -422,10 +422,10 @@ Each slice brings its command and its MCP tool, as far as D27 and D34 allow them
 
 | Slice | What a user can do after it | Examples | Depends on |
 |---|---|---|---|
-| S1 | Set up the sign-in of the company, and somebody of the company gets in | E1 E2 E7 E8 E11 E15 E80 E83 E84 | - |
+| S1 | Set up the sign-in of the company, and somebody of the company gets in | E1 E2 E7 E8 E11 E15 E80 E83 E84 | run-a-vm S2 |
 | S2 | Do that with Google Workspace and Microsoft 365, and be told what is wrong | E3 E4 E5 E6 | S1 |
-| S3 | Sign in as local administrator with a second factor | E35 E36 E37 | - |
-| S4 | Make a project for a division; its administrator finds it, and nobody else does | E46 E47 E48 E49 E50 E54 E63 E78 | S1 S3 |
+| S3 | Sign in as local administrator with a second factor | E35 E36 E37 | run-a-vm S2 |
+| S4 | Make a project for a division; its administrator finds it, and nobody else does | E46 E47 E48 E49 E50 E54 E63 E78 | S1 S3, run-a-vm S4 S10 S11 S14 S18 S19 S20 S21 |
 | S5 | Add and invite people to a project, and take them out | E16 E17 E18 E19 E20 E21 E22 E45 E55 E88 | S2 S4 |
 | S6 | Correct a way to sign in, switch it off, remove it | E9 E13 E14 E87 | S5 |
 | S7 | See the quota of a project, change it, and be refused above it | E56 E57 E58 E62 E76 E81 E90 | S6 |

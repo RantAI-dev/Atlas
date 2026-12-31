@@ -5,7 +5,8 @@
 #   scripts/product-map.sh check     the numbers, areas and totals of docs/plan/product-map.md agree; every row of
 #                                    docs/plan/coverage.tsv has a decision; every spec names its feature; every other
 #                                    feature has one brief in docs/briefs, with nothing left out
-#   scripts/product-map.sh list      every feature: number, area, name, what is written about it, what it depends on
+#   scripts/product-map.sh list      every feature: number, area, name, what is written about it, what it depends on, its stage,
+#                                    what a user can do after it
 #   scripts/product-map.sh decisions what the owner still has to decide in the briefs, with our recommendation
 #
 # It cannot know a capability that is in no row of coverage.tsv.
@@ -16,9 +17,9 @@ cover="${PRODUCT_COVERAGE:-docs/plan/coverage.tsv}"
 specs="${SPEC_DIR:-docs/specs}"
 briefs="${BRIEF_DIR:-docs/briefs}"
 
-features() {  # number, area, name, stage
+features() {  # number, area, name, stage, what a user can do after it
   awk -F' *[|] *' '/^## /{stage = ($2 == "" && match($0, /^## Stage [0-9]/)) ? substr($0, 10, 1) : ""}
-    stage != "" && $2 ~ /^[0-9]+$/ {print $2 "\t" $4 "\t" $3 "\t" stage}' "$map"
+    stage != "" && $2 ~ /^[0-9]+$/ {print $2 "\t" $4 "\t" $3 "\t" stage "\t" $5}' "$map"
 }
 
 about() {  # the files in folder $1 that say they are about feature $2
@@ -48,11 +49,11 @@ brief_problems() {  # what is wrong with the brief $1 of feature $2, one line ea
 
 case "${1:-}" in
   list)
-    while IFS=$'\t' read -r n area name _; do
+    while IFS=$'\t' read -r n area name stage what; do
       f="$(about "$specs" "$n")"; state=spec
       [ -n "$f" ] || { f="$(about "$briefs" "$n")"; state=brief; }
       [ -n "$f" ] || state=nothing
-      printf '%s\t%s\t%s\t%s\t%s\n' "$n" "$area" "$name" "$state" "$(sed -n 's/^Depends on: //p' ${f:+"$f"} </dev/null)"
+      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$n" "$area" "$name" "$state" "$(sed -n 's/^Depends on: //p' ${f:+"$f"} </dev/null)" "$stage" "$what"
     done < <(features) ;;
   decisions)
     while IFS= read -r n; do
@@ -118,5 +119,5 @@ case "${1:-}" in
     done
     [ "$fail" -eq 0 ] && echo "product-map: ok ($(wc -l <<<"$all") features)"
     exit "$fail" ;;
-  *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
