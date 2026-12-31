@@ -8,7 +8,263 @@
     },
     "version": "0.1.0"
   },
-  "paths": {},
+  "paths": {
+    "/v1/images": {
+      "get": {
+        "summary": "What a VM can start from. Newest first.",
+        "operationId": "listImages",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many rows to return: 50 when left out, at most 100.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`nextCursor` of the page before this one.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ImageView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/session": {
+      "get": {
+        "summary": "Who is calling.",
+        "operationId": "getSession",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Signs in with an account of the console. The session is in a cookie and ends after 12 hours.",
+        "operationId": "signIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Signs out. The cookie is worth nothing afterwards, also to somebody who copied it.",
+        "operationId": "signOut",
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "4XX": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/vms": {
+      "get": {
+        "summary": "Newest first.",
+        "operationId": "listVms",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many rows to return: 50 when left out, at most 100.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`nextCursor` of the page before this one.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_VmView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "The VM is Creating when this returns, and then goes to Running by itself.",
+        "operationId": "createVm",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VmInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VmView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/vms/{id}": {
+      "get": {
+        "operationId": "getVm",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VmView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
   "components": {
     "schemas": {
       "ErrorBody": {
@@ -67,6 +323,332 @@
             "description": "A JSON Pointer into the body (`/items/0/quantity`), or the name of a query or path parameter."
           },
           "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ImageView": {
+        "type": "object",
+        "description": "An image as the API shows it.",
+        "required": [
+          "id",
+          "name",
+          "diskGib",
+          "createdAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "diskGib": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The smallest disk of a VM that starts from it.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Instant": {
+        "type": "string",
+        "format": "date-time",
+        "description": "A point in time as the API writes it and the store keeps it: UTC with exactly three decimals,\n`2026-11-11T08:30:00.000Z`."
+      },
+      "Page_ImageView": {
+        "type": "object",
+        "description": "The body of every list endpoint. `next_cursor` is null on the last page.",
+        "required": [
+          "data",
+          "nextCursor"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "An image as the API shows it.",
+              "required": [
+                "id",
+                "name",
+                "diskGib",
+                "createdAt"
+              ],
+              "properties": {
+                "createdAt": {
+                  "$ref": "#/components/schemas/Instant"
+                },
+                "diskGib": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "The smallest disk of a VM that starts from it.",
+                  "minimum": 0
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Page_VmView": {
+        "type": "object",
+        "description": "The body of every list endpoint. `next_cursor` is null on the last page.",
+        "required": [
+          "data",
+          "nextCursor"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A VM as the API shows it.",
+              "required": [
+                "id",
+                "name",
+                "state",
+                "imageName",
+                "cpus",
+                "memoryMib",
+                "diskGib",
+                "userName",
+                "createdBy",
+                "createdAt"
+              ],
+              "properties": {
+                "cpus": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                },
+                "createdAt": {
+                  "$ref": "#/components/schemas/Instant"
+                },
+                "createdBy": {
+                  "type": "string",
+                  "description": "The name of the account or the key that made it."
+                },
+                "diskGib": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "imageName": {
+                  "type": "string"
+                },
+                "memoryMib": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "name": {
+                  "type": "string"
+                },
+                "state": {
+                  "$ref": "#/components/schemas/VmState"
+                },
+                "userName": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Role": {
+        "type": "string",
+        "description": "What somebody may do. Each one may also do what the ones before it may.",
+        "enum": [
+          "viewer",
+          "developer",
+          "admin"
+        ]
+      },
+      "SessionView": {
+        "type": "object",
+        "description": "Who is signed in.",
+        "required": [
+          "name",
+          "role"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        }
+      },
+      "SignInInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "password"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The account.",
+            "maxLength": 60,
+            "minLength": 1
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "VmInput": {
+        "type": "object",
+        "description": "The body of a create.",
+        "required": [
+          "name",
+          "imageId",
+          "cpus",
+          "memoryMib",
+          "diskGib",
+          "userName",
+          "password"
+        ],
+        "properties": {
+          "cpus": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 256,
+            "minimum": 1
+          },
+          "diskGib": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Not less than the `diskGib` of the image.",
+            "maximum": 16384,
+            "minimum": 1
+          },
+          "imageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memoryMib": {
+            "type": "integer",
+            "format": "int64",
+            "maximum": 16777216,
+            "minimum": 512
+          },
+          "name": {
+            "type": "string",
+            "description": "Also the host name inside: small letters, digits and hyphens.",
+            "maxLength": 63,
+            "minLength": 1
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "description": "Atlas keeps only its hash.",
+            "maxLength": 128,
+            "minLength": 8
+          },
+          "userName": {
+            "type": "string",
+            "description": "The account inside the VM.",
+            "maxLength": 32,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "VmState": {
+        "type": "string",
+        "description": "What a VM is doing.",
+        "enum": [
+          "creating",
+          "running",
+          "off",
+          "unknown"
+        ]
+      },
+      "VmView": {
+        "type": "object",
+        "description": "A VM as the API shows it.",
+        "required": [
+          "id",
+          "name",
+          "state",
+          "imageName",
+          "cpus",
+          "memoryMib",
+          "diskGib",
+          "userName",
+          "createdBy",
+          "createdAt"
+        ],
+        "properties": {
+          "cpus": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "createdBy": {
+            "type": "string",
+            "description": "The name of the account or the key that made it."
+          },
+          "diskGib": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "imageName": {
+            "type": "string"
+          },
+          "memoryMib": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/VmState"
+          },
+          "userName": {
             "type": "string"
           }
         }

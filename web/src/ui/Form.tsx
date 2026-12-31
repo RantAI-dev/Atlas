@@ -29,8 +29,11 @@ export function useFieldError(name: string) {
 type Props<Input, Data> = {
   /** The mutation this form sends. Its errors appear by themselves, at the field they are about. */
   action: Action<Input, Data>;
-  /** The heading of a failure that is not about one field: "The note was not created". */
-  failed: string;
+  /**
+   * The heading of a failure that is not about one field: "The note was not created". Left out, what the
+   * server says is all there is to say.
+   */
+  failed?: string;
   /** Makes the request from the fields: `(text) => ({ name: text("name"), cpus: Number(text("cpus")) })`. */
   input: (text: (name: string) => string) => Input;
   onDone: (data: Data) => void;
@@ -68,8 +71,8 @@ export function Form<Input, Data>(props: Props<Input, Data>) {
     <Sending value={{ error, isPending: action.isPending }}>
       <form ref={form} noValidate onSubmit={submit} className="grid max-w-150 gap-6">
         {error !== null && (fields.length === 0 || homeless.length > 0) && (
-          <Notice kind="bad" title={failed}>
-            {error.message}
+          <Notice kind="bad" title={failed ?? error.message}>
+            {failed !== undefined && error.message}
             {homeless.map(([name, message]) => (
               <p key={name}>{name === "" ? message : `${name}: ${message}`}</p>
             ))}
@@ -81,14 +84,21 @@ export function Form<Input, Data>(props: Props<Input, Data>) {
   );
 }
 
-/** The end of a form: the button that sends it, then the ways out. */
-export function FormActions({ submit, children }: { submit: string; children?: ReactNode }) {
+/** The button that sends a form. */
+export function Submit({ children }: { children: string }) {
   const { isPending } = use(Sending);
   return (
+    <Button type="submit" look="primary" isBusy={isPending}>
+      {children}
+    </Button>
+  );
+}
+
+/** The end of a form: the button that sends it, then the ways out. */
+export function FormActions({ submit, children }: { submit: string; children?: ReactNode }) {
+  return (
     <div className="flex flex-wrap gap-2 border-line border-t pt-6">
-      <Button type="submit" look="primary" isBusy={isPending}>
-        {submit}
-      </Button>
+      <Submit>{submit}</Submit>
       {children}
     </div>
   );

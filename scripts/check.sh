@@ -58,7 +58,21 @@ shared_paths='^rust/|^web/'
 shared_full() { (cd web && bun install --frozen-lockfile) && scripts/gen-api.sh --check && scripts/duplicates.sh; }
 shared_fast() { :; }
 
-PARTS=(rust web shared)
+# What only a whole server shows: systemd, KVM and QEMU, on a server of its own that is thrown away.
+server_paths='^rust/|^packaging/|^scripts/dev-server\.sh$'
+server_full() {
+  ATLAS_SERVER="$(scripts/dev-server.sh start)" || return 1
+  export ATLAS_SERVER
+  local status=0
+  (cd rust && cargo clippy --locked -p atlasd --features on-a-server --test run_a_vm -- -D warnings \
+    && cargo test --locked -p atlasd --features on-a-server --test run_a_vm) || status=1
+  [ "$status" -eq 0 ] || scripts/dev-server.sh run journalctl --no-pager --lines 60 --unit atlasd --unit atlas-agent --unit 'atlas-vm@*'
+  scripts/dev-server.sh stop
+  return "$status"
+}
+server_fast() { :; }
+
+PARTS=(rust web shared server)
 
 # A changed file here can affect every part, so --changed runs all of them.
 ALL_PATHS='^scripts/|^\.github/|^\.agents/|^\.githooks/|^\.env\.example$|(^|/)Dockerfile|^compose|^migrations/'

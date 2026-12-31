@@ -1,0 +1,29 @@
+# VMs are units of their own, so stopping this one does not touch them.
+[Unit]
+Description=Atlas agent
+# Never give up: what it waits for may be away for longer than a few tries.
+StartLimitIntervalSec=0
+
+[Service]
+User=atlas-agent
+EnvironmentFile=-/etc/atlas/atlas-agent.env
+ExecStart=/usr/bin/atlas-agent
+Restart=always
+RestartSec=1
+UMask=0007
+ProtectSystem=strict
+ReadWritePaths=/var/lib/atlas/vms
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

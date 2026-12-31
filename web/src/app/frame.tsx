@@ -1,11 +1,12 @@
 import { Outlet } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { ButtonLink, Empty, type NavItem, Notice, Screen, Shell } from "../ui";
 
 /** What is around every screen, and in its place when there is none or when it broke. */
-export function frame(nav: NavItem[]) {
+export function frame(nav: NavItem[], user?: ReactNode) {
   return {
     component: () => (
-      <Shell nav={nav}>
+      <Shell nav={nav} user={user}>
         <Outlet />
       </Shell>
     ),

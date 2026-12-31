@@ -1,0 +1,59 @@
+// What atlasd and the agent of a server say to each other. The agent calls; atlasd never does.
+syntax = "proto3";
+
+package atlas.agent.v1;
+
+service Agents {
+  // Everything that should be on this server: once at the start, after every change, and every 30 seconds.
+  rpc Watch(WatchRequest) returns (stream DesiredState);
+  // Everything that is on this server: at once when it changed, and every 10 seconds. Silence means that
+  // nobody knows, never that something is off.
+  rpc Report(ObservedState) returns (ReportReply);
+}
+
+message WatchRequest {}
+
+message DesiredState {
+  // All of them. The agent reports a VM that it has and that is not here, and leaves it alone.
+  repeated DesiredVm vms = 1;
+}
+
+message DesiredVm {
+  // A UUID, in small letters.
+  string id = 1;
+  // The agent starts a VM once for each generation. A VM that ended by itself stays off until this grows.
+  uint64 generation = 2;
+  // Also the host name inside.
+  string name = 3;
+  uint32 cpus = 4;
+  uint64 memory_mib = 5;
+  uint64 disk_gib = 6;
+  // A UUID: the file images/<image_id> in the data folder, a qcow2.
+  string image_id = 7;
+  string user_name = 8;
+  // In the form of crypt(3), "$6$…". The password itself never gets here.
+  string password_hash = 9;
+}
+
+message ObservedState {
+  repeated ObservedVm vms = 1;
+}
+
+message ObservedVm {
+  string id = 1;
+  // The last generation that was started, or that is being prepared.
+  uint64 generation = 2;
+  VmState state = 3;
+}
+
+enum VmState {
+  VM_STATE_UNSPECIFIED = 0;
+  // Its disk is being made, or QEMU does not answer yet.
+  VM_STATE_PREPARING = 1;
+  // QEMU says that the VM runs.
+  VM_STATE_RUNNING = 2;
+  // QEMU has ended.
+  VM_STATE_STOPPED = 3;
+}
+
+message ReportReply {}

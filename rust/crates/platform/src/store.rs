@@ -3,7 +3,9 @@
 use std::ops::{Deref, DerefMut};
 use std::time::Duration;
 
-use etcd_client::{Client, ConnectOptions, GetOptions, KeyValue, Txn};
+use etcd_client::{
+    Client, ConnectOptions, GetOptions, KeyValue, PutOptions, Txn, TxnOp, WatchOptions, WatchStream,
+};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use uuid::Uuid;
@@ -94,10 +96,8 @@ impl Store {
 
     /// One record, or 404 when the project has none with this id.
     pub async fn get<R: Record>(&self, project: ProjectId, id: Uuid) -> ApiResult<R> {
-        let found = self
-            .range(&keys::record(R::KIND, project, id), None)
-            .await?;
-        decode(found.kvs.first().ok_or(AppError::not_found())?.value())
+        let found = self.value(&keys::record(R::KIND, project, id)).await?;
+        found.ok_or(AppError::not_found())
     }
 
     /// One page of the project's records, the newest first.
@@ -120,6 +120,12 @@ impl Store {
         Ok(Page::new(records?, page, Record::id))
     }
 
+    /// What is at one key, if there is something.
+    pub(crate) async fn value<T: DeserializeOwned>(&self, key: &str) -> ApiResult<Option<T>> {
+        let found = self.range(key, None).await?;
+        found.kvs.first().map(|one| decode(one.value())).transpose()
+    }
+
     /// The keys from `key` on, or only that one without options.
     pub(crate) async fn range(&self, key: &str, options: Option<GetOptions>) -> ApiResult<Found> {
         let answer = self
@@ -134,8 +140,26 @@ impl Store {
             .map_or(0, etcd_client::ResponseHeader::revision);
         Ok(Found {
             revision,
+            has_more: answer.more(),
             kvs: answer.kvs().to_vec(),
         })
+    }
+
+    /// Writes a value that the store removes by itself after this many seconds.
+    pub(crate) async fn put_for(&self, seconds: i64, key: &str, value: Vec<u8>) -> ApiResult<()> {
+        let lease = self.client.lease_client().grant(seconds, None).await;
+        let options = PutOptions::new().with_lease(lease.map_err(no_answer)?.id());
+        let put = TxnOp::put(self.at(key), value, Some(options));
+        self.commit(Txn::new().and_then([put])).await.map(drop)
+    }
+
+    pub(crate) async fn watch(&self, key: &str, options: WatchOptions) -> ApiResult<WatchStream> {
+        let watch = self
+            .client
+            .watch_client()
+            .watch(self.at(key), Some(options))
+            .await;
+        watch.map_err(no_answer)
     }
 
     pub(crate) async fn commit(&self, transaction: Txn) -> ApiResult<bool> {
@@ -178,6 +202,8 @@ fn no_answer(error: etcd_client::Error) -> AppError {
 pub(crate) struct Found {
     /// The moment this read shows.
     pub(crate) revision: i64,
+    /// Whether the limit cut something off.
+    pub(crate) has_more: bool,
     pub(crate) kvs: Vec<KeyValue>,
 }
 

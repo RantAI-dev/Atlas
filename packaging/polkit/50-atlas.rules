@@ -1,0 +1,11 @@
+// The agent has no root. This is all it may ask systemd for: start or stop a VM.
+polkit.addRule(function (action, subject) {
+  if (
+    action.id == "org.freedesktop.systemd1.manage-units" &&
+    subject.user == "atlas-agent" &&
+    /^atlas-vm@[0-7][0-9a-v]{25}\.service$/.test(action.lookup("unit") || "") &&
+    ["start", "stop"].indexOf(action.lookup("verb")) >= 0
+  ) {
+    return polkit.Result.YES;
+  }
+});

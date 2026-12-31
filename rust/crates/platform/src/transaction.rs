@@ -194,6 +194,10 @@ impl Transaction {
         Ok(())
     }
 
+    pub(crate) fn delete(&mut self, key: String) {
+        self.writes.insert(key, None);
+    }
+
     /// Writes, unless something that was read has changed since. Then it writes nothing and says false.
     #[doc(hidden)]
     pub async fn commit(self) -> ApiResult<bool> {

@@ -99,6 +99,10 @@ fn every_rule_finds_what_it_is_for() {
             "\n    let project = built_in_project(&state).await?;",
             "own-project",
         ),
+        (
+            "\n    let all = store.every::<Vm>().await?;",
+            "every-project",
+        ),
         ("\n    tokio::spawn(start(vm));", "lost-work"),
         ("\n    tokio::task::spawn(start(vm));", "lost-work"),
         (

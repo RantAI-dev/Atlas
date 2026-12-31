@@ -7,10 +7,14 @@ use sha2::{Digest as _, Sha256};
 use uuid::Uuid;
 
 use crate::store::decode;
-use crate::{ApiResult, AppError, AppState, ErrorCode, Instant, ProjectId, keys, transact};
+use crate::{
+    ApiResult, AppError, AppState, ErrorCode, Instant, ProjectId, keys, session, transact,
+};
 
 /// What somebody may do. Each one may also do what the ones before it may.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, utoipa::ToSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
     /// Looks.
@@ -25,8 +29,12 @@ pub enum Role {
 /// writes only in `caller.project`.
 #[derive(Debug, Clone)]
 pub struct Caller {
+    /// The name of the key or the account, for a person to read.
+    pub name: String,
     pub project: ProjectId,
     pub role: Role,
+    /// Where the session is in the store, for somebody who signed in to the console.
+    pub(crate) session: Option<String>,
 }
 
 impl Caller {
@@ -52,26 +60,22 @@ struct ApiKey {
 impl FromRequestParts<AppState> for Caller {
     type Rejection = AppError;
 
+    /// An API key when one was sent, otherwise the session of the console.
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> ApiResult<Self> {
-        let header = parts.headers.get(AUTHORIZATION);
-        let (_, secret) = header
-            .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.split_once(' '))
+        let Some(header) = parts.headers.get(AUTHORIZATION) else {
+            return session::caller(parts, state).await;
+        };
+        let words = header.to_str().ok().and_then(|text| text.split_once(' '));
+        let (_, secret) = words
             .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
             .ok_or(AppError::new(ErrorCode::Unauthenticated))?;
-        let found = state
-            .store
-            .range(&keys::api_key(&hash(secret)), None)
-            .await?;
-        let stored = found.kvs.first();
-        let key: ApiKey = decode(
-            stored
-                .ok_or(AppError::new(ErrorCode::Unauthenticated))?
-                .value(),
-        )?;
+        let key: Option<ApiKey> = state.store.value(&keys::api_key(&hash(secret))).await?;
+        let key = key.ok_or(AppError::new(ErrorCode::Unauthenticated))?;
         Ok(Self {
+            name: key.name,
             project: key.project,
             role: key.role,
+            session: None,
         })
     }
 }
@@ -95,9 +99,7 @@ pub async fn issue_api_key(
     role: Role,
     name: &str,
 ) -> ApiResult<String> {
-    let mut random = [0_u8; 32];
-    rand::rng().fill_bytes(&mut random);
-    let secret = format!("atlas_{}", hex::encode(random));
+    let secret = format!("atlas_{}", random_secret());
     let key = ApiKey {
         id: Uuid::now_v7(),
         name: name.to_owned(),
@@ -110,7 +112,14 @@ pub async fn issue_api_key(
     Ok(secret)
 }
 
-/// The secret is 32 random bytes, so a plain hash is enough: there is nothing to guess.
-fn hash(secret: &str) -> String {
+/// 32 random bytes.
+pub(crate) fn random_secret() -> String {
+    let mut random = [0_u8; 32];
+    rand::rng().fill_bytes(&mut random);
+    hex::encode(random)
+}
+
+/// For a [`random_secret`], where a plain hash is enough: there is nothing to guess.
+pub(crate) fn hash(secret: &str) -> String {
     hex::encode(Sha256::digest(secret.as_bytes()))
 }

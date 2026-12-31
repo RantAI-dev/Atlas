@@ -15,10 +15,12 @@ type Look = {
   icon?: LucideIcon;
   /** One `primary` on a screen. `danger` for what cannot be undone, `quiet` for a way out. */
   look?: keyof typeof looks;
+  /** Shows only the icon. The text is still its name. */
+  isIconOnly?: boolean;
 };
 
 const shape =
-  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-control px-3 font-medium transition-colors active:translate-y-px disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-control font-medium transition-colors active:translate-y-px disabled:pointer-events-none disabled:opacity-50";
 
 type ButtonProps = Look & {
   onClick?: (() => void) | undefined;
@@ -29,20 +31,29 @@ type ButtonProps = Look & {
 
 export function Button(props: ButtonProps) {
   const { children, icon, look = "plain", type = "button", isBusy = false, onClick } = props;
+  const { isIconOnly = false } = props;
   const Icon = isBusy ? LoaderCircle : icon;
   return (
-    <button type={type} onClick={onClick} disabled={isBusy} className={`${shape} ${looks[look]}`}>
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={isBusy}
+      title={isIconOnly && typeof children === "string" ? children : undefined}
+      className={`${shape} ${looks[look]} ${isIconOnly ? "w-8" : "px-3"}`}
+    >
       {Icon && (
         <Icon aria-hidden className={`size-4 ${isBusy ? "motion-safe:animate-spin" : ""}`} />
       )}
-      {children}
+      {isIconOnly ? <span className="sr-only">{children}</span> : children}
     </button>
   );
 }
 
-function Anchor({ children, icon: Icon, look = "plain", ...rest }: Look & ComponentProps<"a">) {
+type AnchorProps = Omit<Look, "isIconOnly"> & ComponentProps<"a">;
+
+function Anchor({ children, icon: Icon, look = "plain", ...rest }: AnchorProps) {
   return (
-    <a {...rest} className={`${shape} ${looks[look]}`}>
+    <a {...rest} className={`${shape} ${looks[look]} px-3`}>
       {Icon && <Icon aria-hidden className="size-4" />}
       {children}
     </a>

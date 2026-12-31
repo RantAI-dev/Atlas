@@ -11,15 +11,31 @@ use utoipa_axum::router::OpenApiRouter;
 
 use self::samples::{Api, Made, NOBODY, Operation};
 use super::{TestApp, TestResponse, TestUser};
-use crate::{AppState, Role};
+use crate::{AppState, ProjectId, Role};
+
+/// Signing in and out is for everybody, and makes no record. Its feature tests who may do it.
+const SESSION: &str = "/v1/session";
 
 /// Everything that is wrong with these endpoints, each with how to fix it. Empty: nothing was found.
 pub async fn run(router: fn() -> OpenApiRouter<AppState>) -> Vec<String> {
+    run_with(router, async |_, _| Vec::new()).await
+}
+
+/// The same, with records that no request can make: `given` makes them in the project it gets, and says
+/// where they are, `("/v1/images", id)`.
+pub async fn run_with(
+    router: fn() -> OpenApiRouter<AppState>,
+    given: impl AsyncFn(&AppState, ProjectId) -> Vec<(&'static str, String)>,
+) -> Vec<String> {
     let api = Api::read(router());
     let app = TestApp::new(router()).await;
     let admin = app.admin().await;
     let mut problems = Vec::new();
-    let made = make_all(&api, &admin, &mut problems).await;
+    let mut made = Made::default();
+    for (path, id) in given(&app.state, admin.project()).await {
+        made.0.insert(path.to_owned(), id);
+    }
+    make_all(&api, &admin, &mut made, &mut problems).await;
     addresses(&api, &mut problems);
     strangers(&api, &app, &mut problems).await;
     viewers(&api, &app, &admin, &made, &mut problems).await;
@@ -30,8 +46,7 @@ pub async fn run(router: fn() -> OpenApiRouter<AppState>) -> Vec<String> {
 }
 
 /// Makes a record in every collection. One that refers to another waits for it in the next round.
-async fn make_all(api: &Api, admin: &TestUser, problems: &mut Vec<String>) -> Made {
-    let mut made = Made::default();
+async fn make_all(api: &Api, admin: &TestUser, made: &mut Made, problems: &mut Vec<String>) {
     let mut refused = BTreeMap::new();
     for _ in api.creating() {
         for operation in api.creating() {
@@ -39,9 +54,7 @@ async fn make_all(api: &Api, admin: &TestUser, problems: &mut Vec<String>) -> Ma
             if made.0.contains_key(path) {
                 continue;
             }
-            let answer = admin
-                .send("POST", path, api.body(operation, 1, &made))
-                .await;
+            let answer = admin.send("POST", path, api.body(operation, 1, made)).await;
             if answer.status.is_success() && answer.body["id"].is_string() {
                 refused.remove(path);
                 made.0.insert(path.clone(), answer.id().to_owned());
@@ -53,7 +66,6 @@ async fn make_all(api: &Api, admin: &TestUser, problems: &mut Vec<String>) -> Ma
     problems.extend(refused.iter().map(|(path, why)| {
         format!("POST {path}: the sweep cannot make a record, so nothing about it is tried. Give the refused field an example that is valid: #[schema(example = \"…\")]. It said: {why}")
     }));
-    made
 }
 
 fn addresses(api: &Api, problems: &mut Vec<String>) {
@@ -99,7 +111,8 @@ async fn viewers(
     problems: &mut Vec<String>,
 ) {
     let viewer = app.with_role(Role::Viewer, admin).await;
-    for operation in api.operations.iter().filter(|one| one.method != "GET") {
+    let changes = |one: &&Operation| one.method != "GET" && one.path != SESSION;
+    for operation in api.operations.iter().filter(changes) {
         let Operation { method, path, .. } = operation;
         let at = made
             .path_of(operation)

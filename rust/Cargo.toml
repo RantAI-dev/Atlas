@@ -8,20 +8,28 @@ version = "0.1.0"
 publish = false
 
 [workspace.dependencies]
-platform = { path = "crates/platform" }
+agent-protocol = { path = "crates/agent-protocol" }
 features = { path = "crates/features" }
+logs = { path = "crates/logs" }
+platform = { path = "crates/platform" }
 
+argon2 = "0.6"
 axum = "0.8"
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
 etcd-client = { version = "0.21", default-features = false }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 hex = "0.4"
 http-body-util = "0.1"
+prost = "0.14"
 rand = "0.9"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha-crypt = "0.6"
 sha2 = "0.10"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "time"] }
+tonic = { version = "0.14", default-features = false, features = ["codegen", "transport"] }
+tonic-prost = "0.14"
+tonic-prost-build = { version = "0.14", default-features = false, features = ["transport"] }
 tower = { version = "0.5", features = ["util"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
@@ -53,5 +61,10 @@ excessive_nesting = "deny"
 [profile.dev]
 debug = "line-tables-only"
 
-[profile.dev.package."*"]
-debug = false
+# Hashing a password takes seconds without this, and tests do it often.
+[profile.dev.package]
+argon2 = { opt-level = 3 }
+blake2 = { opt-level = 3 }
+sha-crypt = { opt-level = 3 }
+sha2 = { opt-level = 3 }
+"*" = { debug = false }

@@ -1,0 +1,32 @@
+[Unit]
+Description=Atlas
+Wants=network-online.target
+After=network-online.target
+# Never give up: what it waits for may be away for longer than a few tries.
+StartLimitIntervalSec=0
+
+[Service]
+User=atlas
+EnvironmentFile=/etc/atlas/atlasd.env
+ExecStart=/usr/bin/atlasd
+Restart=always
+RestartSec=1
+# atlasd itself gives the last requests 5 seconds.
+TimeoutStopSec=10
+RuntimeDirectory=atlas
+UMask=0027
+ProtectSystem=strict
+ReadWritePaths=/var/lib/atlas/images
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

@@ -5,7 +5,7 @@ A person makes a Linux VM on the company's server, uses it through its screen, a
 - Where: Sidebar > Virtual machines. New one: the "Create VM" button there. Images: Sidebar > Images
 - Shortcut: none
 - Spec: docs/specs/run-a-vm.md
-- Flow: none yet
+- Flow: verify/run-a-vm.spec.ts
 
 ## Before you start
 

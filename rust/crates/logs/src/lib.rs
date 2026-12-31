@@ -1,8 +1,10 @@
-//! Logs in the format of docs/conventions.md: one JSON object per line on stdout.
+//! Logs in the format of docs/conventions.md: one JSON object per line on stdout. Every program of Atlas
+//! starts with it.
 
 use std::fmt;
+use std::time::SystemTime;
 
-use platform::Clock;
+use chrono::{SecondsFormat, Utc};
 use serde_json::{Map, Value};
 use tracing::field::{Field, Visit};
 use tracing::{Event, Subscriber};
@@ -11,7 +13,8 @@ use tracing_subscriber::fmt::format::Writer;
 use tracing_subscriber::fmt::{FmtContext, FormatEvent, FormatFields};
 use tracing_subscriber::registry::LookupSpan;
 
-pub(crate) fn start(level: &str) -> Result<(), Box<dyn std::error::Error>> {
+/// From here on `tracing` writes to stdout, and a panic is a line there too.
+pub fn start(level: &str) -> Result<(), Box<dyn std::error::Error>> {
     let filter = EnvFilter::try_new(level).map_err(|error| format!("LOG_LEVEL: {error}"))?;
     tracing_subscriber::fmt()
         .with_env_filter(filter)
@@ -38,9 +41,10 @@ where
         event: &Event<'_>,
     ) -> fmt::Result {
         let mut line = Fields(Map::new());
-        let now = serde_json::to_value(Clock::default().now()).unwrap_or_default();
+        let now = chrono::DateTime::<Utc>::from(SystemTime::now());
+        let now = now.to_rfc3339_opts(SecondsFormat::Millis, true);
         let level = event.metadata().level().as_str().to_lowercase();
-        line.0.insert("ts".to_owned(), now);
+        line.0.insert("ts".to_owned(), now.into());
         line.0.insert("level".to_owned(), level.into());
         event.record(&mut line);
         writeln!(writer, "{}", Value::Object(line.0))

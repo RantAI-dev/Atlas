@@ -1,0 +1,50 @@
+# One VM. The agent starts and stops it; only root can change what it is allowed to do.
+[Unit]
+Description=Atlas VM %i
+
+[Service]
+Type=exec
+# Every VM has an account of its own, which exists while the VM is on. With one account for all, a QEMU that was
+# broken out of could reach the disks of the others through /proc. Without User= they would all get the same one:
+# systemd names it after the part before the @. The group lets the agent talk to QEMU.
+DynamicUser=yes
+User=vm-%i
+Group=atlas-agent
+SupplementaryGroups=kvm
+UMask=0007
+WorkingDirectory=/var/lib/atlas/vms/%i
+# The agent writes qemu.args. This shell reads it as the VM's own account and already confined, so root never
+# reads a file that the agent wrote. -f: a * in it stays a *.
+ExecStart=/bin/sh -fc 'exec /usr/bin/qemu-system-x86_64 $$(cat qemu.args)'
+
+# It sees its own folder, and neither the other VMs nor the sockets of the server.
+TemporaryFileSystem=/var/lib/atlas:ro /run:ro
+BindPaths=/var/lib/atlas/vms/%i
+# Everybody on the server may write there.
+InaccessiblePaths=/dev/shm /dev/mqueue
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+PrivateIPC=yes
+# Not PrivatePIDs=: systemd 257 may then not notice that QEMU ended.
+ProtectProc=invisible
+ProcSubset=pid
+DevicePolicy=closed
+DeviceAllow=/dev/kvm rw
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+SystemCallArchitectures=native
+SystemCallFilter=~@mount @debug @module @reboot @swap @raw-io @obsolete

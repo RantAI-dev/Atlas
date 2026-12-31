@@ -1,28 +1,28 @@
-import { createRoute, createRouter } from "@tanstack/react-router";
+import { createRoute, createRouter, redirect } from "@tanstack/react-router";
+import { SignedIn, User } from "../features/sessions";
+import { vms } from "../features/vms";
 import { root } from "../lib/root";
-import { Empty, type NavItem, Screen } from "../ui";
 import { Broken, frame } from "./frame";
-
-/** The menu, in its order: `[vms.nav, images.nav]`. */
-const nav: NavItem[] = [];
 
 const home = createRoute({
   getParentRoute: () => root,
   path: "/",
-  component: () => (
-    <Screen title="Atlas">
-      <Empty title="No features yet">
-        The first screen here will be the list of virtual machines.
-      </Empty>
-    </Screen>
-  ),
+  beforeLoad: () => {
+    throw redirect({ to: "/vms" });
+  },
 });
 
-root.update(frame(nav));
+// The menu, in its order.
+const inside = frame([vms.nav], <User />);
+
+root.update({
+  ...inside,
+  component: () => <SignedIn>{inside.component()}</SignedIn>,
+});
 
 export const router = createRouter({
-  // Every feature adds its routes: `[home, ...vms.routes]`.
-  routeTree: root.addChildren([home]),
+  // Every feature adds its routes here.
+  routeTree: root.addChildren([home, ...vms.routes]),
   defaultErrorComponent: Broken,
 });
 
