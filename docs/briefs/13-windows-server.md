@@ -47,5 +47,5 @@ belongs to the VM: it goes into its backups, and a clone or a VM from a template
 | Id | To decide | Recommended | Answer |
 |---|---|---|---|
 | 13.1 | Which versions we vouch for | 2022 and 2025, with and without a desktop | open |
-| 13.2 | Where the drivers come from | Part of Atlas, if the licence allows it; otherwise the administrator uploads the disc once | open |
+| 13.2 | Where the drivers come from | Part of Atlas, if the licence allows it; otherwise the administrator uploads the disc once | yes, 31 December 2026 |
 | 13.3 | Secure Boot for new VMs | On for Windows. For Linux a choice, off at first | open |

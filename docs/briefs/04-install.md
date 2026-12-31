@@ -54,7 +54,7 @@ The disks: [05](../plan/05-storage.md) §2.
 
 | Id | To decide | Recommended | Answer |
 |---|---|---|---|
-| 4.1 | ISO or installer first | The installer on Debian. A pilot can use it soonest, and the ISO is the same packages | open |
+| 4.1 | ISO or installer first | The installer on Debian. A pilot can use it soonest, and the ISO is the same packages | yes, 31 December 2026 |
 | 4.2 | How an encrypted server starts after a power cut | By itself with the server's TPM, and a recovery key on paper. Without a TPM somebody types it | open |
 | 4.3 | The smallest server we support | The check warns and does not refuse. The number comes with feature 6, from measurements | open |
-| 4.4 | Licence of Atlas: the repository is public and has none, so nobody may use it yet | Apache-2.0, as the plan proposed. Settle it before the first installation outside | open |
+| 4.4 | Licence of Atlas: the repository is public and has none, so nobody may use it yet | Apache-2.0, as the plan proposed. Settle it before the first installation outside | yes, 31 December 2026 |

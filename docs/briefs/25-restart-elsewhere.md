@@ -48,7 +48,7 @@ be on any storage that keeps copies: feature 24, or the pair of feature 26. Deta
 
 | Id | To decide | Recommended | Answer |
 |---|---|---|---|
-| 25.1 | Servers without a management port | No automatic restart. A watchdog in the server alone is not accepted as proof | open |
+| 25.1 | Servers without a management port | No automatic restart. A watchdog in the server alone is not accepted as proof | yes, 31 December 2026 |
 | 25.2 | Proof through the storage instead: the server is locked out of it | Later and off at first, for VMs whose disks and networks all allow it | open |
 | 25.3 | Which VMs come back | All that can, unless switched off for one | open |
 | 25.4 | How long a server may be silent | 30 seconds before Atlas turns it off. Measure it against false alarms | open |

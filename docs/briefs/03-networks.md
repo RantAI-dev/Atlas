@@ -50,7 +50,7 @@ what the small part with root is, and this feature uses it.
 
 | Id | To decide | Recommended | Answer |
 |---|---|---|---|
-| 3.1 | OVN from the first server, or a Linux bridge until there are more | OVN from here. Changing the network under running VMs later is worse than its weight now | open |
+| 3.1 | OVN from the first server, or a Linux bridge until there are more | OVN from here. Changing the network under running VMs later is worse than its weight now | yes, 31 December 2026 |
 | 3.2 | Who may put a VM on a company network | Only projects that the administrator allowed for that VLAN | open |
 | 3.3 | IPv6 | Not in stage 1, but every field and table can hold one | open |
 | 3.4 | Two private networks with the same range | Allowed, as long as they are in different projects | open |

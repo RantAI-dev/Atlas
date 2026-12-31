@@ -52,7 +52,7 @@ has to show it. Consistent copies come from feature 12.
 
 | Id | To decide | Recommended | Answer |
 |---|---|---|---|
-| 15.1 | An existing format, or one of our own | An existing one, if the trial reaches the speed. A company can then read its copies without Atlas | open |
+| 15.1 | An existing format, or one of our own | An existing one, if the trial reaches the speed. A company can then read its copies without Atlas | yes, 31 December 2026 |
 | 15.2 | Copies that nobody can delete | Offered for S3 with Object Lock. For NFS the page says that it cannot be promised | open |
 | 15.3 | Who may restore | Developers beside the old VM; only administrators in its place | open |
 | 15.4 | How often Atlas tries a restore by itself | One VM a week for each plan, if there is room | open |

@@ -47,7 +47,7 @@ from above. A cluster calls the layer, never the other way round, as an agent ca
 
 | Id | To decide | Recommended | Answer |
 |---|---|---|---|
-| 34.1 | Where the layer runs | As a role on one of the clusters, with a copy on a second one that a person can switch to. No extra machine | open |
+| 34.1 | Where the layer runs | As a role on one of the clusters, with a copy on a second one that a person can switch to. No extra machine | yes, 31 December 2026 |
 | 34.2 | How a total quota is shared out | By hand at first, with a suggestion | open |
 | 34.3 | How long a cut-off site believes what it knows about people | A choice between safety and work going on: 24 hours, to be shortened by the administrator; then only its local administrator | open |
 | 34.4 | Do projects span sites | Yes. A project is the same everywhere, and each thing in it has one site | open |

@@ -52,7 +52,7 @@ same transaction as the thing that uses it. Detail: [08](../plan/08-api-sdk-auth
 
 | Id | To decide | Recommended | Answer |
 |---|---|---|---|
-| 2.1 | One organisation for each installation, or several | One. Divisions are projects. The API has the level, so that several can come with feature 34 | open |
+| 2.1 | One organisation for each installation, or several | One. Divisions are projects. The API has the level, so that several can come with feature 34 | yes, 31 December 2026 |
 | 2.2 | Must the local administrator have a second factor | Yes, always. It is the account that can do everything when the provider is away | open |
 | 2.3 | A project without a quota set | It gets a default quota that the administrator chooses at set-up, never "no limit" | open |
 | 2.4 | Cedar now, or only the fixed roles | Fixed roles in code behind one check, as it is built now. Cedar when a customer needs own rules. This changes ADR-0007 and v1.md, which name Cedar | open |

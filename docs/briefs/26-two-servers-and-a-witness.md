@@ -49,7 +49,7 @@ cases: [05](../plan/05-storage.md) §4.
 
 | Id | To decide | Recommended | Answer |
 |---|---|---|---|
-| 26.1 | DRBD 9 with a witness, as ADR-0010 proposes | Yes, if the trial with cut cables passes. Otherwise two servers get backups only | open |
+| 26.1 | DRBD 9 with a witness, as ADR-0010 proposes | Yes, if the trial with cut cables passes. Otherwise two servers get backups only | yes, 31 December 2026 |
 | 26.2 | May the last copy go on writing | Yes, with a warning. Stopping would make two servers less available than one | open |
 | 26.3 | What may be a witness | A small Linux machine near by with an SSD, or a VM on other hardware that passes the same check. Never on the pair, never far away | open |
 | 26.4 | Before or after three servers | After, as on the map. If the first customers have two, feature 25 is built on this storage and 24 comes later | open |

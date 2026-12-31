@@ -54,7 +54,7 @@ the limits and what each failure looks like: [04](../plan/04-sandboxes.md). The 
 
 | Id | To decide | Recommended | Answer |
 |---|---|---|---|
-| 6.1 | What a new sandbox may reach until feature 9 | The internet, never the company's network or other sandboxes. `pip install` works, as in E2B; the administrator can close it for a project | open |
-| 6.2 | An own domain for sandbox ports, apart from the console's | Required for open ports. Code from an agent must not share a domain with the console | open |
+| 6.1 | What a new sandbox may reach until feature 9 | The internet, never the company's network or other sandboxes. `pip install` works, as in E2B; the administrator can close it for a project | yes, 31 December 2026 |
+| 6.2 | An own domain for sandbox ports, apart from the console's | Required for open ports. Code from an agent must not share a domain with the console | yes, 31 December 2026 |
 | 6.3 | How fast | From request to first command under 1 second on the reference server, then improve. No promise in writing before we measured | open |
 | 6.4 | Limit for one project | 100 at once and 24 hours for each, to be changed by the administrator | open |
