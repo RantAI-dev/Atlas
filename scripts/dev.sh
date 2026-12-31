@@ -20,7 +20,9 @@ case "$mode" in
   atlas)
     (cd rust && cargo build --quiet --locked -p atlasd)
     API_KEY="$("$bin/atlasd" key admin dev)"
-    ATLAS_LISTEN="$api" "$bin/atlasd" & service=$!
+    # The socket for an agent, which is not here: VMs stay Creating. scripts/dev-server.sh has real ones.
+    ATLAS_AGENT_SOCKET="$PWD/.tools/agent.sock" ATLAS_AGENT_ACCOUNT="$(id -un)" ATLAS_LISTEN="$api" \
+      "$bin/atlasd" & service=$!
     trap 'kill "$service" 2>/dev/null' EXIT
     until curl --silent --output /dev/null "$API_URL"; do
       kill -0 "$service" 2>/dev/null || { echo "dev: the service did not start (its reason is above)." >&2; exit 1; }

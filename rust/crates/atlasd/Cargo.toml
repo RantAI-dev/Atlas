@@ -15,16 +15,19 @@ required-features = ["on-a-server"]
 [dependencies]
 axum.workspace = true
 features.workspace = true
+futures-util.workspace = true
 logs.workspace = true
 platform.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
+tonic = { workspace = true, features = ["router"] }
 tracing.workspace = true
 utoipa.workspace = true
 utoipa-axum.workspace = true
 
 [dev-dependencies]
+agent-protocol.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 platform = { workspace = true, features = ["testing"] }
 tower.workspace = true

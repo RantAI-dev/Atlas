@@ -83,8 +83,7 @@ impl TestApp {
 
     /// Somebody else in the project of `other`.
     pub async fn with_role(&self, role: Role, other: &TestUser) -> TestUser {
-        let project = other.project.expect("a stranger has no project");
-        self.user(project, role).await
+        self.user(other.project(), role).await
     }
 
     /// Somebody without an API key.
@@ -126,6 +125,12 @@ impl TestApp {
 }
 
 impl TestUser {
+    /// For a record that no request can make.
+    #[must_use]
+    pub fn project(&self) -> ProjectId {
+        self.project.expect("a stranger has no project")
+    }
+
     pub async fn get(&self, path: &str) -> TestResponse {
         self.send("GET", path, None).await
     }

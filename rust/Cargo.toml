@@ -61,5 +61,10 @@ excessive_nesting = "deny"
 [profile.dev]
 debug = "line-tables-only"
 
-[profile.dev.package."*"]
-debug = false
+# Hashing a password takes seconds without this, and tests do it often.
+[profile.dev.package]
+argon2 = { opt-level = 3 }
+blake2 = { opt-level = 3 }
+sha-crypt = { opt-level = 3 }
+sha2 = { opt-level = 3 }
+"*" = { debug = false }

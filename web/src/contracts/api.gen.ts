@@ -3,7 +3,59 @@
  * Do not make direct changes to the file.
  */
 
-export type paths = Record<string, never>;
+export interface paths {
+    "/v1/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a VM can start from. Newest first. */
+        get: operations["listImages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/vms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Newest first. */
+        get: operations["listVms"];
+        put?: never;
+        /** The VM is Creating when this returns, and then goes to Running by itself. */
+        post: operations["createVm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/vms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getVm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
@@ -23,6 +75,106 @@ export interface components {
             field: string;
             message: string;
         };
+        /** @description An image as the API shows it. */
+        ImageView: {
+            createdAt: components["schemas"]["Instant"];
+            /**
+             * Format: int64
+             * @description The smallest disk of a VM that starts from it.
+             */
+            diskGib: number;
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        /**
+         * Format: date-time
+         * @description A point in time as the API writes it and the store keeps it: UTC with exactly three decimals,
+         *     `2026-11-11T08:30:00.000Z`.
+         */
+        Instant: string;
+        /** @description The body of every list endpoint. `next_cursor` is null on the last page. */
+        Page_ImageView: {
+            data: {
+                createdAt: components["schemas"]["Instant"];
+                /**
+                 * Format: int64
+                 * @description The smallest disk of a VM that starts from it.
+                 */
+                diskGib: number;
+                /** Format: uuid */
+                id: string;
+                name: string;
+            }[];
+            nextCursor: string | null;
+        };
+        /** @description The body of every list endpoint. `next_cursor` is null on the last page. */
+        Page_VmView: {
+            data: {
+                /** Format: int32 */
+                cpus: number;
+                createdAt: components["schemas"]["Instant"];
+                /** @description The name of the account or the key that made it. */
+                createdBy: string;
+                /** Format: int64 */
+                diskGib: number;
+                /** Format: uuid */
+                id: string;
+                imageName: string;
+                /** Format: int64 */
+                memoryMib: number;
+                name: string;
+                state: components["schemas"]["VmState"];
+                userName: string;
+            }[];
+            nextCursor: string | null;
+        };
+        /** @description The body of a create. */
+        VmInput: {
+            /** Format: int32 */
+            cpus: number;
+            /**
+             * Format: int64
+             * @description Not less than the `diskGib` of the image.
+             */
+            diskGib: number;
+            /** Format: uuid */
+            imageId: string;
+            /** Format: int64 */
+            memoryMib: number;
+            /** @description Also the host name inside: small letters, digits and hyphens. */
+            name: string;
+            /**
+             * Format: password
+             * @description Atlas keeps only its hash.
+             */
+            password: string;
+            /** @description The account inside the VM. */
+            userName: string;
+        };
+        /**
+         * @description What a VM is doing.
+         * @enum {string}
+         */
+        VmState: "creating" | "running" | "off" | "unknown";
+        /** @description A VM as the API shows it. */
+        VmView: {
+            /** Format: int32 */
+            cpus: number;
+            createdAt: components["schemas"]["Instant"];
+            /** @description The name of the account or the key that made it. */
+            createdBy: string;
+            /** Format: int64 */
+            diskGib: number;
+            /** Format: uuid */
+            id: string;
+            imageName: string;
+            /** Format: int64 */
+            memoryMib: number;
+            name: string;
+            state: components["schemas"]["VmState"];
+            userName: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -31,4 +183,129 @@ export interface components {
     pathItems: never;
 }
 export type $defs = Record<string, never>;
-export type operations = Record<string, never>;
+export interface operations {
+    listImages: {
+        parameters: {
+            query?: {
+                /** @description How many rows to return: 50 when left out, at most 100. */
+                limit?: number;
+                /** @description `nextCursor` of the page before this one. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ImageView"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    listVms: {
+        parameters: {
+            query?: {
+                /** @description How many rows to return: 50 when left out, at most 100. */
+                limit?: number;
+                /** @description `nextCursor` of the page before this one. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_VmView"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    createVm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VmInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VmView"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    getVm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VmView"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+}

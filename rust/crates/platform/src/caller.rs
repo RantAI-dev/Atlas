@@ -25,6 +25,8 @@ pub enum Role {
 /// writes only in `caller.project`.
 #[derive(Debug, Clone)]
 pub struct Caller {
+    /// The name of the key or the account, for a person to read.
+    pub name: String,
     pub project: ProjectId,
     pub role: Role,
 }
@@ -70,6 +72,7 @@ impl FromRequestParts<AppState> for Caller {
                 .value(),
         )?;
         Ok(Self {
+            name: key.name,
             project: key.project,
             role: key.role,
         })

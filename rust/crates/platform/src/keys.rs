@@ -5,9 +5,14 @@ use uuid::Uuid;
 
 use crate::ProjectId;
 
+/// The records of one kind in all projects.
+pub(crate) fn kind(kind: &str) -> String {
+    format!("res/{kind}/")
+}
+
 /// The records of one kind in one project. The range of a list.
 pub(crate) fn records(kind: &str, project: ProjectId) -> String {
-    format!("res/{kind}/{project}/")
+    format!("{}{project}/", self::kind(kind))
 }
 
 /// One record. The id is written inverted: ids of version 7 grow with time and the store lists its keys
@@ -24,6 +29,11 @@ pub(crate) fn claim(kind: &str, project: ProjectId, field: &str, value: &str) ->
 /// An API key, found by the hash of its secret.
 pub(crate) fn api_key(hash: &str) -> String {
     format!("api-key/{hash}")
+}
+
+/// A value that the cluster has once.
+pub(crate) fn cluster(name: &str) -> String {
+    format!("cluster/{name}")
 }
 
 pub(crate) const BUILT_IN_PROJECT: &str = "cluster/built-in-project";
@@ -44,5 +54,6 @@ mod tests {
         let project = ProjectId::new();
         let other = record("vms-old", project, Uuid::now_v7());
         assert!(!other.starts_with(&records("vms", project)));
+        assert!(!other.starts_with(&kind("vms")));
     }
 }

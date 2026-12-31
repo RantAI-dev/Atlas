@@ -3,7 +3,7 @@
 use std::ops::{Deref, DerefMut};
 use std::time::Duration;
 
-use etcd_client::{Client, ConnectOptions, GetOptions, KeyValue, Txn};
+use etcd_client::{Client, ConnectOptions, GetOptions, KeyValue, Txn, WatchOptions, WatchStream};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use uuid::Uuid;
@@ -134,8 +134,18 @@ impl Store {
             .map_or(0, etcd_client::ResponseHeader::revision);
         Ok(Found {
             revision,
+            has_more: answer.more(),
             kvs: answer.kvs().to_vec(),
         })
+    }
+
+    pub(crate) async fn watch(&self, key: &str, options: WatchOptions) -> ApiResult<WatchStream> {
+        let watch = self
+            .client
+            .watch_client()
+            .watch(self.at(key), Some(options))
+            .await;
+        watch.map_err(no_answer)
     }
 
     pub(crate) async fn commit(&self, transaction: Txn) -> ApiResult<bool> {
@@ -178,6 +188,8 @@ fn no_answer(error: etcd_client::Error) -> AppError {
 pub(crate) struct Found {
     /// The moment this read shows.
     pub(crate) revision: i64,
+    /// Whether the limit cut something off.
+    pub(crate) has_more: bool,
     pub(crate) kvs: Vec<KeyValue>,
 }
 

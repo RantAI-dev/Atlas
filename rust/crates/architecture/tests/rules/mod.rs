@@ -105,6 +105,15 @@ fn findings(source: &Source) -> Vec<Finding> {
             add(index, rule, message);
         }
     }
+    for (index, _) in text.match_indices(".every::<") {
+        if source.is_in("routes") {
+            add(
+                index,
+                "every-project",
+                "reads the records of all projects. Use state.store.list with caller.project.",
+            );
+        }
+    }
     for (index, _) in text.match_indices("\nasync fn ") {
         let signature = text[index..].split("->").next().unwrap();
         if source.is_in("routes") && !signature.contains(": Caller") {

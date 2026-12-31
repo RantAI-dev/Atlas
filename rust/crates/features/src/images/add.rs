@@ -1,0 +1,84 @@
+use std::fs::{self, File};
+use std::io;
+use std::path::Path;
+
+use platform::{AppState, ErrorCode, ProjectId, transact};
+use uuid::Uuid;
+
+use super::Image;
+use super::qcow2::disk_size;
+
+/// Copies a qcow2 file to the folder of the images and adds it to the project, or says why not. After a
+/// failure nothing is left of it.
+pub async fn add_image(
+    state: &AppState,
+    project: ProjectId,
+    name: &str,
+    file: &Path,
+    folder: &Path,
+) -> Result<Uuid, String> {
+    if !(1..=60).contains(&name.trim().chars().count()) {
+        return Err("use a name of 1 to 60 characters".to_owned());
+    }
+    let id = Uuid::now_v7();
+    let (kept, copy) = (
+        folder.join(id.to_string()),
+        folder.join(format!("{id}.part")),
+    );
+    let (from, to) = (file.to_owned(), copy.clone());
+    let copied = tokio::task::spawn_blocking(move || copy_and_check(&from, &to)).await;
+    let bytes = match copied.map_err(|error| error.to_string()).flatten() {
+        Ok(bytes) => bytes,
+        Err(why) => return Err(without(&copy, why)),
+    };
+    if let Err(error) = fs::rename(&copy, &kept) {
+        return Err(without(&copy, error.to_string()));
+    }
+    let image = Image {
+        id,
+        project,
+        name: name.trim().to_owned(),
+        disk_gib: bytes.div_ceil(1 << 30),
+        created_at: state.clock.now(),
+    };
+    let Err(error) = transact!(state.store, async |tx| { tx.insert(&image).await }) else {
+        return Ok(id);
+    };
+    let why = match error.code() {
+        // It may have been stored, and an image without its file is worse than a file too many.
+        ErrorCode::Timeout => {
+            let file = kept.display();
+            return Err(format!(
+                "the store took too long. If the image is not in the list, remove {file}"
+            ));
+        }
+        ErrorCode::Conflict => format!("there is an image with the name {} already", image.name),
+        code => format!("the store does not take it: {}", code.as_str()),
+    };
+    Err(without(&kept, why))
+}
+
+/// Removes the file, and gives the reason with what went wrong at that.
+fn without(file: &Path, why: String) -> String {
+    match fs::remove_file(file) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => {
+            format!("{why}. {} could not be removed: {error}", file.display())
+        }
+        _ => why,
+    }
+}
+
+/// The copy is what is checked, so that nobody changes the file in between.
+fn copy_and_check(from: &Path, to: &Path) -> Result<u64, String> {
+    let explain = |path: &Path, error: io::Error| format!("{}: {error}", path.display());
+    let mut source = File::open(from).map_err(|error| explain(from, error))?;
+    let mut copy = File::options()
+        .create_new(true)
+        .write(true)
+        .open(to)
+        .map_err(|error| explain(to, error))?;
+    io::copy(&mut source, &mut copy).map_err(|error| explain(to, error))?;
+    copy.sync_all().map_err(|error| explain(to, error))?;
+    let mut copy = File::open(to).map_err(|error| explain(to, error))?;
+    disk_size(&mut copy).map_err(|why| format!("{}: {why}", from.display()))
+}

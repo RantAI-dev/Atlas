@@ -4,13 +4,16 @@
 //! atlasd                      serve
 //! atlasd openapi              print what the API offers
 //! atlasd key <role> <name>    make an API key and print it; the role is viewer, developer or admin
+//! atlasd image <name> <file>  add a qcow2 that VMs start from, and print its id
 //! ```
 
+mod agent_socket;
 mod app;
 mod config;
 
 use std::error::Error;
 use std::io::Write as _;
+use std::path::Path;
 use std::process::ExitCode;
 
 use platform::{AppState, Clock, Role, Store, built_in_project, issue_api_key};
@@ -19,6 +22,7 @@ use serde::de::IntoDeserializer as _;
 use serde::de::value::Error as BadValue;
 use tokio::signal::unix::{SignalKind, signal};
 
+use crate::agent_socket::Listener;
 use crate::config::Config;
 
 #[tokio::main]
@@ -28,10 +32,14 @@ async fn main() -> ExitCode {
         [_] => Command::Serve,
         [_, command] if command == "openapi" => Command::OpenApi,
         [_, command, role, name] if command == "key" => Command::Key { role, name },
+        [_, command, name, file] if command == "image" => Command::Image {
+            name,
+            file: Path::new(file),
+        },
         _ => {
             writeln!(
                 std::io::stderr(),
-                "usage: atlasd [openapi | key <viewer|developer|admin> <name>]"
+                "usage: atlasd [openapi | key <viewer|developer|admin> <name> | image <name> <file>]"
             )
             .ok();
             return ExitCode::from(2);
@@ -49,6 +57,7 @@ enum Command<'a> {
     Serve,
     OpenApi,
     Key { role: &'a str, name: &'a str },
+    Image { name: &'a str, file: &'a Path },
 }
 
 async fn run(command: Command<'_>) -> Result<(), Box<dyn Error>> {
@@ -56,6 +65,7 @@ async fn run(command: Command<'_>) -> Result<(), Box<dyn Error>> {
         Command::Serve => return serve(Config::from_env()?).await,
         Command::OpenApi => app::description().to_pretty_json()?,
         Command::Key { role, name } => new_key(&Config::from_env()?, role, name).await?,
+        Command::Image { name, file } => new_image(&Config::from_env()?, name, file).await?,
     };
     writeln!(std::io::stdout(), "{text}")?;
     Ok(())
@@ -69,15 +79,20 @@ async fn serve(config: Config) -> Result<(), Box<dyn Error>> {
         signal(SignalKind::terminate())?,
         signal(SignalKind::interrupt())?,
     );
+    let agent = Listener::bind(&config.agent_socket, &config.agent_account)?;
     tracing::info!(listen = %listener.local_addr()?, "serving");
-    axum::serve(listener, app::router(state))
-        .with_graceful_shutdown(async move {
-            tokio::select! {
-                _ = terminate.recv() => {}
-                _ = interrupt.recv() => {}
-            }
-        })
-        .await?;
+    let agent = agent_socket::serve(state.clone(), agent);
+    let requests = axum::serve(listener, app::router(state)).with_graceful_shutdown(async move {
+        tokio::select! {
+            _ = terminate.recv() => {}
+            _ = interrupt.recv() => {}
+        }
+    });
+    // The agent is always connected, so nobody waits for it at the end.
+    tokio::select! {
+        ended = requests => ended?,
+        ended = agent => ended?,
+    }
     tracing::info!("stopped");
     Ok(())
 }
@@ -98,4 +113,15 @@ async fn new_key(config: &Config, role: &str, name: &str) -> Result<String, Box<
     };
     made.await
         .map_err(|error| format!("no key was made: {}", error.code().as_str()).into())
+}
+
+async fn new_image(config: &Config, name: &str, file: &Path) -> Result<String, Box<dyn Error>> {
+    let state = state(config).await?;
+    let project = built_in_project(&state).await;
+    let project = project.map_err(|error| error.code().as_str())?;
+    let folder = config.data.join("images");
+    let id = features::add_image(&state, project, name, file, &folder).await;
+    Ok(id
+        .map_err(|why| format!("the image was not added: {why}"))?
+        .to_string())
 }
