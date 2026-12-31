@@ -9,7 +9,7 @@ Status values: `accepted` (decided by the owner), `proposed` (recommended by the
 | [0001](0001-no-kubernetes-rust-control-plane.md) | No Kubernetes; a Rust control plane as roles of one binary | accepted |
 | [0002](0002-etcd-as-state-store.md) | Bundled etcd as the only control-plane state store | accepted |
 | [0003](0003-one-vmm-engine-no-qemu-bridge.md) | One VMM engine for sandboxes and classic VMs; no QEMU bridge | superseded by 0019 for v1 |
-| [0004](0004-agent-initiated-host-protocol.md) | Agent-initiated gRPC host protocol and a narrow privileged executor | accepted |
+| [0004](0004-agent-initiated-host-protocol.md) | Agent-initiated gRPC host protocol and a narrow privileged executor | accepted, changed for VMs by 0025 |
 | [0005](0005-fencing-before-ha-restart.md) | Confirmed fencing before any HA restart | accepted |
 | [0006](0006-api-resource-model-operations-idempotency.md) | REST resource model, durable Operations, idempotency keys | accepted |
 | [0007](0007-identity-and-authorization-oidc-cedar.md) | OIDC federation, hashed API keys, Cedar authorization | accepted, extended by 0021 |
@@ -30,3 +30,4 @@ Status values: `accepted` (decided by the owner), `proposed` (recommended by the
 | [0022](0022-one-api-console-cli-mcp.md) | One public API behind the console, the command line and MCP | accepted |
 | [0023](0023-code-layout-features-over-platform.md) | Features as folders over one platform crate; records as JSON in etcd | accepted by merging it |
 | [0024](0024-console-foundation.md) | The console's foundation: one example feature, parts that cannot be used wrongly | accepted by merging it |
+| [0025](0025-how-a-vm-runs.md) | How a VM runs: an agent without root, and systemd as the one that starts it | accepted by merging it |
