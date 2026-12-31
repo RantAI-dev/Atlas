@@ -18,7 +18,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_protocol::{ObservedState, ObservedVm};
+use agent_protocol::{ObservedState, ObservedVm, VmState};
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::{Semaphore, mpsc, oneshot, watch};
 use uuid::Uuid;
@@ -77,136 +77,142 @@ async fn main() -> ExitCode {
 async fn run() -> Result<(), Box<dyn Error>> {
     let config = Config::from_env()?;
     logs::start(&config.log_level)?;
-    let (desired_tx, desired_rx) = watch::channel(Vec::new());
+    let (desired_tx, desired_rx) = watch::channel(None);
     let (reports_tx, reports_rx) = mpsc::unbounded_channel::<ObservedState>();
     std::fs::create_dir_all(config.data.join("vms"))?;
-    let connection = tokio::spawn(connection::run(
-        config.socket.clone(),
-        desired_tx,
-        reports_rx,
-    ));
-    let mut agent = Agent {
-        data: config.data.clone(),
-        programs: Programs::default(),
-        disk_permits: Arc::new(Semaphore::new(2)),
-        in_flight: HashMap::new(),
-        retries: HashMap::new(),
-        warned_orphans: HashSet::new(),
-        last_report: None,
-        last_report_at: None,
+    let connection = tokio::spawn(connection::run(config.socket, desired_tx, reports_rx));
+    let mut agent = Agent::new(config.data, Programs::default());
+    let (mut terminate, mut interrupt) = (
+        signal(SignalKind::terminate())?,
+        signal(SignalKind::interrupt())?,
+    );
+    let ended = tokio::select! {
+        () = agent.serve(desired_rx, reports_tx) => Err("the connection to atlasd is gone".into()),
+        _ = terminate.recv() => Ok(()),
+        _ = interrupt.recv() => Ok(()),
     };
-    let outcome = agent.serve(desired_rx, reports_tx).await;
     connection.abort();
     for (worker, _) in agent.in_flight.values() {
         worker.abort();
     }
-    if outcome {
-        tracing::info!("stopped");
-        Ok(())
-    } else {
-        Err("the agent could not go on".into())
-    }
+    tracing::info!("stopped");
+    ended
 }
 
+/// How often everything is looked at. The console shows a change within 2 seconds, and asks once a second.
+const LOOK_EVERY: Duration = Duration::from_millis(500);
+
 impl Agent {
+    fn new(data: PathBuf, programs: Programs) -> Self {
+        Self {
+            data,
+            programs,
+            disk_permits: Arc::new(Semaphore::new(2)),
+            in_flight: HashMap::new(),
+            retries: HashMap::new(),
+            warned_orphans: HashSet::new(),
+            last_report: None,
+            last_report_at: None,
+        }
+    }
+
     async fn serve(
         &mut self,
-        desired: watch::Receiver<Vec<vm::VmSpec>>,
+        mut desired: watch::Receiver<Option<Vec<vm::VmSpec>>>,
         reports: mpsc::UnboundedSender<ObservedState>,
-    ) -> bool {
-        let (mut terminate, mut interrupt) = match (
-            signal(SignalKind::terminate()),
-            signal(SignalKind::interrupt()),
-        ) {
-            (Ok(terminate), Ok(interrupt)) => (terminate, interrupt),
-            _ => return false,
-        };
-        let mut tick = tokio::time::interval(Duration::from_secs(1));
+    ) {
+        let mut look = tokio::time::interval(LOOK_EVERY);
+        look.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
             tokio::select! {
-                _ = tick.tick() => self.pass(desired.borrow().clone(), &reports).await,
-                _ = terminate.recv() => return true,
-                _ = interrupt.recv() => return true,
+                _ = look.tick() => {}
+                changed = desired.changed() => if changed.is_err() {
+                    return;
+                },
+            }
+            // Until atlasd has said what should be here, there is nothing to do and nobody to tell.
+            let vms = desired.borrow_and_update().clone();
+            if let Some(vms) = vms {
+                self.pass(&vms, &reports).await;
             }
         }
     }
 
     async fn pass(
         &mut self,
-        desired: Vec<vm::VmSpec>,
+        desired: &[vm::VmSpec],
         reports: &mpsc::UnboundedSender<ObservedState>,
     ) {
         self.collect_workers();
         let active = match systemd::active(&self.programs).await {
             Ok(active) => active,
             Err(error) => {
+                // Not a report without them: that would say that every VM is off.
                 tracing::warn!(error, "systemd did not answer");
-                HashSet::new()
+                return;
             }
         };
         let folders: HashSet<Uuid> = vm::vm_folders(&self.data).into_iter().collect();
-        let desired_ids: HashSet<Uuid> = desired.iter().map(|one| one.id).collect();
-        for id in &folders {
-            if !desired_ids.contains(id) && self.warned_orphans.insert(*id) {
-                tracing::warn!(vm_id = %id, "VM folder is not in the desired state; left alone");
-            }
-        }
-        let qmp = self.query_all(&desired_ids, &folders, &active).await;
+        let running = self.running(&folders, &active).await;
         let mut observed = Vec::new();
-        for spec in &desired {
-            let facts = vm::observe(
-                &self.data,
-                spec,
-                active.contains(&spec.id),
-                qmp.get(&spec.id).copied().unwrap_or(false),
-            );
-            let decision = converge::decide(spec, &facts);
-            self.carry_out(spec, &decision);
-            observed.push(ObservedVm {
-                id: spec.id.to_string(),
-                generation: decision.generation,
-                state: decision.state as i32,
-            });
+        for spec in desired {
+            let decision = self.look_at(spec, &active, &running);
+            observed.push(observation(spec.id, &decision));
         }
         for id in &folders {
-            if desired_ids.contains(id) {
+            if desired.iter().any(|spec| spec.id == *id) {
                 continue;
+            }
+            if self.warned_orphans.insert(*id) {
+                tracing::warn!(vm_id = %id, "VM folder is not in the desired state; left alone");
             }
             let facts = Facts {
                 started: vm::read_started(&self.data, *id),
                 unit_active: active.contains(id),
-                qmp_running: qmp.get(id).copied().unwrap_or(false),
+                qmp_running: running.contains(id),
                 ..Facts::default()
             };
-            if let Some(decision) = converge::orphan(&facts) {
-                observed.push(ObservedVm {
-                    id: id.to_string(),
-                    generation: decision.generation,
-                    state: decision.state as i32,
-                });
-            }
+            observed.extend(converge::orphan(&facts).map(|decision| observation(*id, &decision)));
         }
         observed.sort_by(|a, b| a.id.cmp(&b.id));
         self.report(observed, reports);
     }
 
-    async fn query_all(
-        &self,
-        desired_ids: &HashSet<Uuid>,
-        folders: &HashSet<Uuid>,
+    fn look_at(
+        &mut self,
+        spec: &vm::VmSpec,
         active: &HashSet<Uuid>,
-    ) -> HashMap<Uuid, bool> {
-        let mut queries = Vec::new();
-        for id in active {
-            if desired_ids.contains(id) || folders.contains(id) {
-                let path = vm::vm_dir(&self.data, *id).join("qmp.sock");
-                queries.push(async move { (*id, qmp::query_running(&path).await) });
-            }
+        running: &HashSet<Uuid>,
+    ) -> Decision {
+        // Its worker may have started it after systemd was asked. Without this it would look ended.
+        if self.in_flight.contains_key(&spec.id) {
+            return converge::in_the_making(spec);
         }
-        futures_util::future::join_all(queries)
-            .await
-            .into_iter()
-            .collect()
+        let (is_active, is_running) = (active.contains(&spec.id), running.contains(&spec.id));
+        let facts = vm::observe(&self.data, spec, is_active, is_running);
+        let decision = converge::decide(spec, &facts);
+        self.carry_out(spec, &decision);
+        decision
+    }
+
+    /// The VMs that run. One that does not answer, for example because its server is busy, still runs when it
+    /// did at the last look.
+    async fn running(&self, folders: &HashSet<Uuid>, active: &HashSet<Uuid>) -> HashSet<Uuid> {
+        let queries = active.intersection(folders).map(|id| async {
+            let path = vm::vm_dir(&self.data, *id).join("qmp.sock");
+            let is_running = qmp::query_running(&path).await;
+            is_running
+                .unwrap_or_else(|| self.was_running(*id))
+                .then_some(*id)
+        });
+        let answers = futures_util::future::join_all(queries).await;
+        answers.into_iter().flatten().collect()
+    }
+
+    fn was_running(&self, id: Uuid) -> bool {
+        let id = id.to_string();
+        let mut last = self.last_report.iter().flatten();
+        last.any(|vm| vm.id == id && vm.state() == VmState::Running)
     }
 
     fn carry_out(&mut self, spec: &vm::VmSpec, decision: &Decision) {
@@ -223,7 +229,7 @@ impl Agent {
             .copied()
             .filter(|step| *step != Step::RecordStarted)
             .collect();
-        if work.is_empty() || self.in_flight.contains_key(&spec.id) {
+        if work.is_empty() {
             return;
         }
         if let Some(retry) = self.retries.get(&spec.id)
@@ -296,6 +302,14 @@ impl Agent {
     }
 }
 
+fn observation(id: Uuid, decision: &Decision) -> ObservedVm {
+    ObservedVm {
+        id: id.to_string(),
+        generation: decision.generation,
+        state: decision.state as i32,
+    }
+}
+
 fn retry_delay(failures: u32) -> Duration {
     let seconds = 1u64.checked_shl(failures).unwrap_or(60).min(60);
     Duration::from_secs(seconds.max(1))
@@ -331,10 +345,7 @@ async fn step_result(
             disk::make(programs, data, spec).await
         }
         Step::MakeSeed => seed::make(programs, data, spec).await,
-        Step::MakeArgs => {
-            let dir = vm::ensure_folder(data, spec.id)?;
-            vm::write_atomic(&dir.join("qemu.args"), qemu::args(spec).as_bytes(), 0o660)
-        }
+        Step::MakeArgs => vm::write_args(data, spec),
         Step::Start => {
             systemd::start(programs, spec.id).await?;
             if let Err(error) = vm::write_started(data, spec.id, spec.generation) {
@@ -360,7 +371,23 @@ pub(crate) fn best_effort(result: Result<(), String>) {
 #[cfg(test)]
 mod test_support {
     use std::path::{Path, PathBuf};
+
+    use agent_protocol::DesiredVm;
     use std::sync::atomic::{AtomicU64, Ordering};
+
+    pub(crate) fn desired_vm() -> DesiredVm {
+        DesiredVm {
+            id: "11111111-1111-1111-1111-111111111111".to_owned(),
+            generation: 1,
+            name: "vm-one".to_owned(),
+            cpus: 1,
+            memory_mib: 512,
+            disk_gib: 1,
+            image_id: "22222222-2222-2222-2222-222222222222".to_owned(),
+            user_name: "raka".to_owned(),
+            password_hash: "$6$salt$hash".to_owned(),
+        }
+    }
 
     pub(crate) struct TempDir {
         path: PathBuf,
@@ -400,11 +427,124 @@ mod test_support {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use crate::test_support::{TempDir, desired_vm, write_script};
+
+    /// An agent on programs that are scripts. `systemctl` has the units that are on in a file, `on`.
+    struct Server {
+        folder: TempDir,
+        agent: Agent,
+        vm: vm::VmSpec,
+        reports: mpsc::UnboundedReceiver<ObservedState>,
+        to_atlasd: mpsc::UnboundedSender<ObservedState>,
+    }
+
+    const SYSTEMCTL: &str = "#!/bin/sh\n[ -e HERE/broken ] && exit 1\n\
+        if [ \"$1\" = start ]; then sleep 0.1; echo \"$3\" >> HERE/started; echo \"$3\" > HERE/on; exit; fi\n\
+        while read -r unit; do printf 'Id=%s\\nActiveState=active\\n\\n' \"$unit\"; done < HERE/on\n";
+    const MAKE_LAST: &str =
+        "#!/bin/sh\nfor last; do :; done\n[ \"$1\" = resize ] || echo disk > \"$last\"\n";
+    const MAKE_OUTPUT: &str = "#!/bin/sh\necho seed > \"$9\"\n";
+
+    fn server() -> Server {
+        let folder = TempDir::new("agent");
+        let here = folder.path();
+        let script = |name: &str, body: &str| {
+            let body = body.replace("HERE", &here.display().to_string());
+            let path = write_script(here, name, &body);
+            path.to_string_lossy().into_owned()
+        };
+        let programs = Programs {
+            systemctl: script("systemctl", SYSTEMCTL),
+            qemu_img: script("qemu-img", MAKE_LAST),
+            xorriso: script("xorriso", MAKE_OUTPUT),
+        };
+        let vm = vm::validate(&desired_vm()).unwrap();
+        std::fs::write(here.join("on"), "").unwrap();
+        std::fs::create_dir(here.join("images")).unwrap();
+        std::fs::write(vm::image_path(here, vm.image_id), "image").unwrap();
+        let (to_atlasd, reports) = mpsc::unbounded_channel();
+        let agent = Agent::new(here.to_owned(), programs);
+        Server {
+            folder,
+            agent,
+            vm,
+            reports,
+            to_atlasd,
+        }
+    }
+
+    impl Server {
+        async fn look(&mut self) {
+            let vms = [self.vm.clone()];
+            self.agent.pass(&vms, &self.to_atlasd).await;
+        }
+
+        /// Looks until the VM was started, and one more time.
+        async fn until_started(&mut self) {
+            while vm::read_started(self.folder.path(), self.vm.id).is_none() {
+                self.look().await;
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            self.look().await;
+        }
+
+        fn states(&mut self) -> Vec<VmState> {
+            let reports = std::iter::from_fn(|| self.reports.try_recv().ok());
+            reports
+                .flat_map(|report| report.vms)
+                .map(|vm| vm.state())
+                .collect()
+        }
+
+        fn write(&self, name: &str, content: &str) {
+            std::fs::write(self.folder.path().join(name), content).unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn a_new_vm_is_started_once_and_stays_off_after_it_ended() {
+        let mut server = server();
+        server.until_started().await;
+        // Nobody answers in place of QEMU. In no report on the way was it off.
+        assert_eq!(server.states(), [VmState::Preparing]);
+        server.write("on", "");
+        for _ in 0..3 {
+            server.look().await;
+        }
+        assert_eq!(server.states(), [VmState::Stopped]);
+        let started = std::fs::read_to_string(server.folder.path().join("started")).unwrap();
+        assert_eq!(started, format!("atlas-vm@{}.service\n", server.vm.id));
+    }
+
+    #[tokio::test]
+    async fn when_systemd_does_not_answer_no_vm_is_said_to_be_off() {
+        let mut server = server();
+        server.until_started().await;
+        server.states();
+        server.write("broken", "");
+        server.agent.last_report_at = None;
+        server.look().await;
+        assert_eq!(server.states(), []);
+    }
+
+    #[tokio::test]
+    async fn another_agent_finds_the_vm_that_this_one_started() {
+        let mut server = server();
+        server.until_started().await;
+        server.states();
+        server.agent = Agent::new(
+            server.folder.path().to_owned(),
+            server.agent.programs.clone(),
+        );
+        server.look().await;
+        assert_eq!(server.states(), [VmState::Preparing]);
+        assert!(server.agent.in_flight.is_empty());
+    }
+
     #[test]
     fn retries_wait_1_2_4_up_to_60_seconds() {
-        assert_eq!(super::retry_delay(0), std::time::Duration::from_secs(1));
-        assert_eq!(super::retry_delay(1), std::time::Duration::from_secs(2));
-        assert_eq!(super::retry_delay(2), std::time::Duration::from_secs(4));
-        assert_eq!(super::retry_delay(10), std::time::Duration::from_secs(60));
+        let waits = [0, 1, 2, 10, 100].map(|failures| retry_delay(failures).as_secs());
+        assert_eq!(waits, [1, 2, 4, 60, 60]);
     }
 }

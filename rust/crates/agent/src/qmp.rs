@@ -1,4 +1,5 @@
-//! Asks QEMU, over `qmp.sock`, whether it is running. 2 seconds at most for each VM.
+//! Asks QEMU, over `qmp.sock`, whether it is running. Half a second at most for each VM: all of
+//! them are asked at the same time, and the slowest holds up the look at the others.
 //!
 //! QEMU is not trusted: the VM's folder is writable by its process, so the socket must be a
 //! socket and not a symbolic link, a line longer than 1 MiB is an error, events are skipped,
@@ -12,28 +13,24 @@ use std::os::unix::fs::FileTypeExt;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
 
-const TIMEOUT: Duration = Duration::from_secs(2);
+const TIMEOUT: Duration = Duration::from_millis(500);
 const MAX_LINE: usize = 1024 * 1024;
 
-pub(crate) async fn query_running(path: &Path) -> bool {
+/// `None`: it did not answer, which says nothing about the VM.
+pub(crate) async fn query_running(path: &Path) -> Option<bool> {
     query_within(path, TIMEOUT).await
 }
 
-async fn query_within(path: &Path, timeout: Duration) -> bool {
-    let is_socket = std::fs::symlink_metadata(path).is_ok_and(|metadata| {
-        metadata.file_type().is_socket() && !metadata.file_type().is_symlink()
-    });
+async fn query_within(path: &Path, timeout: Duration) -> Option<bool> {
+    let is_socket =
+        std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_socket());
     if !is_socket {
-        return false;
+        return None;
     }
-    match tokio::time::timeout(timeout, exchange(path)).await {
-        Ok(Ok(running)) => running,
-        Ok(Err(error)) => {
-            tracing::debug!(error, "qmp did not answer");
-            false
-        }
-        Err(_) => false,
-    }
+    let answer = tokio::time::timeout(timeout, exchange(path)).await.ok()?;
+    answer
+        .inspect_err(|error| tracing::debug!(error, "qmp did not answer"))
+        .ok()
 }
 
 async fn exchange(path: &Path) -> Result<bool, String> {
@@ -169,24 +166,30 @@ mod tests {
     #[tokio::test]
     async fn running_is_running() {
         let (_dir, path, task) = serve(|s| answer(s, "running")).await;
-        assert!(query_within(&path, Duration::from_secs(2)).await);
+        assert_eq!(
+            query_within(&path, Duration::from_secs(2)).await,
+            Some(true)
+        );
         task.abort();
     }
 
     #[tokio::test]
     async fn paused_is_not_running() {
         let (_dir, path, task) = serve(|s| answer(s, "paused")).await;
-        assert!(!query_within(&path, Duration::from_secs(2)).await);
+        assert_eq!(
+            query_within(&path, Duration::from_secs(2)).await,
+            Some(false)
+        );
         task.abort();
     }
 
     #[tokio::test]
-    async fn nonsense_is_not_running() {
+    async fn nonsense_is_no_answer() {
         let (_dir, path, task) = serve(|mut s| async move {
             s.write_all(b"hello there\n").await.ok();
         })
         .await;
-        assert!(!query_within(&path, Duration::from_secs(2)).await);
+        assert_eq!(query_within(&path, Duration::from_secs(2)).await, None);
         task.abort();
     }
 
@@ -198,7 +201,7 @@ mod tests {
         })
         .await;
         let started = std::time::Instant::now();
-        assert!(!query_within(&path, Duration::from_millis(200)).await);
+        assert_eq!(query_within(&path, Duration::from_millis(200)).await, None);
         assert!(started.elapsed() < Duration::from_secs(1));
         task.abort();
     }
@@ -216,7 +219,7 @@ mod tests {
     async fn a_line_without_end_fails_on_length_not_on_the_timeout() {
         let (_dir, path, task) = serve(flood).await;
         let started = std::time::Instant::now();
-        assert!(!query_within(&path, Duration::from_secs(10)).await);
+        assert_eq!(query_within(&path, Duration::from_secs(10)).await, None);
         // 4 MiB arrive at once on a local socket; the 1 MiB bound must cut in well before 10s.
         assert!(
             started.elapsed() < Duration::from_secs(5),
@@ -231,7 +234,7 @@ mod tests {
         let (_dir, path, task) = serve(|s| answer(s, "running")).await;
         let link = path.with_file_name("link.sock");
         std::os::unix::fs::symlink(&path, &link).unwrap();
-        assert!(!query_within(&link, Duration::from_secs(2)).await);
+        assert_eq!(query_within(&link, Duration::from_secs(2)).await, None);
         task.abort();
     }
 }

@@ -2,8 +2,9 @@
 //!
 //! The guest is hostile and QEMU may be taken over. QEMU's process can write in the VM's folder
 //! (it has this agent's group), so nothing here follows a symbolic link in that folder, and the
-//! record of which generation was started is kept outside it, in `vms/<id>.started`, where the
-//! VM's unit cannot see it (`atlas-vm@.service` shows QEMU only its own folder).
+//! what is only the agent's is kept next to it, where the VM's unit cannot see it
+//! (`atlas-vm@.service` shows QEMU only its own folder): `vms/<id>.started`, the generation that
+//! was started, and `vms/<id>.<file>.part`, a file that is still being made.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -145,15 +146,15 @@ fn is_regular_file(path: &Path) -> bool {
 }
 
 /// What is there for one VM, without trusting the folder's contents: a symbolic link is not a
-/// result, and `qemu.args` counts only when it is exactly what this agent would write.
+/// result, and `qemu.args` counts only when it is exactly what this agent would write. While the
+/// VM is on, QEMU could swap a file between two looks at it, so its folder is not looked at.
 pub(crate) fn observe(data: &Path, vm: &VmSpec, unit_active: bool, qmp_running: bool) -> Facts {
     let dir = vm_dir(data, vm.id);
-    let folder_is_real = fs::symlink_metadata(&dir)
-        .is_ok_and(|metadata| metadata.is_dir() && !metadata.file_type().is_symlink());
+    let can_look = !unit_active && fs::symlink_metadata(&dir).is_ok_and(|found| found.is_dir());
     Facts {
-        has_disk: folder_is_real && is_regular_file(&dir.join("disk.raw")),
-        has_seed: folder_is_real && is_regular_file(&dir.join("seed.iso")),
-        has_args: folder_is_real && args_are_current(&dir.join("qemu.args"), vm),
+        has_disk: can_look && is_regular_file(&dir.join("disk.raw")),
+        has_seed: can_look && is_regular_file(&dir.join("seed.iso")),
+        has_args: can_look && args_are_current(&dir.join("qemu.args"), vm),
         started: read_started(data, vm.id),
         unit_active,
         qmp_running,
@@ -186,7 +187,8 @@ pub(crate) fn read_started(data: &Path, id: Uuid) -> Option<u64> {
 
 pub(crate) fn write_started(data: &Path, id: Uuid, generation: u64) -> Result<(), String> {
     let content = format!("{generation}\n");
-    write_atomic(&started_path(data, id), content.as_bytes(), 0o660)
+    let part = part_path(data, id, "started");
+    write_atomic(&part, &started_path(data, id), content.as_bytes())
 }
 
 /// The ids of the VM folders that are there, in canonical form. Files (the `.started` records)
@@ -200,7 +202,7 @@ pub(crate) fn vm_folders(data: &Path) -> Vec<Uuid> {
         let is_dir = entry
             .path()
             .symlink_metadata()
-            .is_ok_and(|metadata| metadata.is_dir() && !metadata.file_type().is_symlink());
+            .is_ok_and(|metadata| metadata.is_dir());
         let name = entry.file_name().to_string_lossy().into_owned();
         if is_dir
             && let Ok(id) = Uuid::parse_str(&name)
@@ -219,7 +221,7 @@ pub(crate) fn ensure_folder(data: &Path, id: Uuid) -> Result<PathBuf, String> {
     let dir = vm_dir(data, id);
     let mode = fs::Permissions::from_mode(0o770);
     match fs::symlink_metadata(&dir) {
-        Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => {
+        Ok(metadata) if metadata.is_dir() => {
             fs::set_permissions(&dir, mode).map_err(|error| format!("vm folder {id}: {error}"))?;
             Ok(dir)
         }
@@ -250,46 +252,50 @@ pub(crate) fn remove_part(path: &Path) -> Result<(), String> {
     }
 }
 
-/// Writes `content` as `<path>.part` with `mode`, then renames it over `path`. Renaming replaces
-/// a symbolic link itself, so a link QEMU planted there is never followed.
-pub(crate) fn write_atomic(path: &Path, content: &[u8], mode: u32) -> Result<(), String> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| format!("{}: {error}", parent.display()))?;
-    }
-    let part = part_path(path);
-    remove_part(&part)?;
-    fs::write(&part, content).map_err(|error| format!("write {}: {error}", part.display()))?;
-    fs::set_permissions(&part, fs::Permissions::from_mode(mode))
-        .map_err(|error| format!("{}: {error}", part.display()))?;
-    fs::rename(&part, path).map_err(|error| format!("rename {}: {error}", path.display()))
+/// Where a file of a VM is made before it is moved to its place, complete.
+pub(crate) fn part_path(data: &Path, id: Uuid, file: &str) -> PathBuf {
+    data.join("vms").join(format!("{id}.{file}.part"))
 }
 
-pub(crate) fn part_path(path: &Path) -> PathBuf {
-    let mut part = path.as_os_str().to_owned();
-    part.push(".part");
-    PathBuf::from(part)
+pub(crate) fn write_args(data: &Path, vm: &VmSpec) -> Result<(), String> {
+    let part = part_path(data, vm.id, "qemu.args");
+    let path = ensure_folder(data, vm.id)?.join("qemu.args");
+    write_atomic(&part, &path, qemu::args(vm).as_bytes())
+}
+
+fn write_atomic(part: &Path, path: &Path, content: &[u8]) -> Result<(), String> {
+    remove_part(part)?;
+    fs::write(part, content).map_err(|error| format!("write {}: {error}", part.display()))?;
+    finish_part(part, path)
+}
+
+/// Moves a finished part to its place, once it is really on the disk: after a power cut the file
+/// is either not there or complete. A symbolic link in its place is replaced and not followed.
+pub(crate) fn finish_part(part: &Path, path: &Path) -> Result<(), String> {
+    let finish = || {
+        fs::set_permissions(part, fs::Permissions::from_mode(0o660))?;
+        fs::File::open(part)?.sync_all()?;
+        fs::rename(part, path)?;
+        path.parent()
+            .map_or(Ok(()), |folder| fs::File::open(folder)?.sync_all())
+    };
+    finish().map_err(|error| format!("finish {}: {error}", path.display()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::TempDir;
+    use crate::test_support::{self, TempDir};
     use std::os::unix::fs::MetadataExt as _;
 
     const ID: &str = "11111111-1111-1111-1111-111111111111";
-    const IMAGE: &str = "22222222-2222-2222-2222-222222222222";
 
     fn desired() -> DesiredVm {
         DesiredVm {
-            id: ID.to_owned(),
-            generation: 1,
-            name: "vm-one".to_owned(),
             cpus: 2,
             memory_mib: 1024,
             disk_gib: 3,
-            image_id: IMAGE.to_owned(),
-            user_name: "raka".to_owned(),
-            password_hash: "$6$salt$hash".to_owned(),
+            ..test_support::desired_vm()
         }
     }
 
@@ -434,7 +440,8 @@ mod tests {
         std::os::unix::fs::symlink(&outside, dir.join("disk.raw")).unwrap();
         let facts = observe(data.path(), &checked, false, false);
         assert!(!facts.has_disk);
-        write_atomic(&dir.join("disk.raw"), b"real disk", 0o660).unwrap();
+        let part = part_path(data.path(), checked.id, "disk.raw");
+        write_atomic(&part, &dir.join("disk.raw"), b"real disk").unwrap();
         assert_eq!(fs::read(&outside).unwrap(), b"keep me");
         assert!(observe(data.path(), &checked, false, false).has_disk);
     }
@@ -444,10 +451,21 @@ mod tests {
         let data = TempDir::new("vm-args");
         let checked = spec();
         let dir = ensure_folder(data.path(), checked.id).unwrap();
-        fs::write(dir.join("qemu.args"), qemu::args(&checked)).unwrap();
+        write_args(data.path(), &checked).unwrap();
         assert!(observe(data.path(), &checked, false, false).has_args);
         fs::write(dir.join("qemu.args"), "-drive if=none\n").unwrap();
         assert!(!observe(data.path(), &checked, false, false).has_args);
+        // A pipe that nobody writes into would hold up the agent for ever.
+        assert!(!observe(data.path(), &checked, true, true).has_args);
+    }
+
+    #[test]
+    fn nothing_is_made_where_qemu_could_reach_it() {
+        let data = TempDir::new("vm-part");
+        let id = spec().id;
+        let part = part_path(data.path(), id, "disk.raw");
+        assert!(!part.starts_with(vm_dir(data.path(), id)));
+        assert!(part.starts_with(data.path().join("vms")));
     }
 
     #[test]
@@ -478,7 +496,7 @@ mod tests {
         let dir = ensure_folder(data.path(), checked.id).unwrap();
         assert_eq!(fs::metadata(&dir).unwrap().mode() & 0o777, 0o770);
         let file = dir.join("disk.raw");
-        write_atomic(&file, b"x", 0o660).unwrap();
+        write_atomic(&part_path(data.path(), checked.id, "disk.raw"), &file, b"x").unwrap();
         assert_eq!(fs::metadata(&file).unwrap().mode() & 0o777, 0o660);
     }
 }

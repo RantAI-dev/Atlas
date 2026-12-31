@@ -19,7 +19,7 @@ const MAX_BACKOFF: Duration = Duration::from_secs(5);
 /// validation are sent on `desired`; reports are taken from `reports`.
 pub(crate) async fn run(
     socket: PathBuf,
-    desired: watch::Sender<Vec<vm::VmSpec>>,
+    desired: watch::Sender<Option<Vec<vm::VmSpec>>>,
     mut reports: mpsc::UnboundedReceiver<ObservedState>,
 ) {
     let mut pending: Option<ObservedState> = None;
@@ -41,7 +41,7 @@ pub(crate) async fn run(
             }
         };
         if let Some(report) = pending.take()
-            && let Err(error) = client.report(report.clone()).await
+            && let Err(error) = send(&mut client, report.clone()).await
         {
             pending = Some(report);
             tracing::warn!(error = %error, "report was not sent");
@@ -77,6 +77,16 @@ async fn connect(socket: &std::path::Path) -> Result<AgentsClient<Channel>, Stri
     Ok(AgentsClient::new(channel))
 }
 
+/// An `atlasd` that takes the report and does not answer is as good as one that is away.
+async fn send(client: &mut AgentsClient<Channel>, report: ObservedState) -> Result<(), String> {
+    let answer = tokio::time::timeout(Duration::from_secs(5), client.report(report)).await;
+    match answer {
+        Ok(Ok(_)) => Ok(()),
+        Ok(Err(status)) => Err(status.to_string()),
+        Err(late) => Err(late.to_string()),
+    }
+}
+
 /// Waits out a backoff, keeping the newest report. `Err(())` means the reports channel closed.
 async fn wait_backoff(
     reports: &mut mpsc::UnboundedReceiver<ObservedState>,
@@ -104,7 +114,7 @@ fn next_backoff(current: Duration) -> Duration {
 /// reports channel closes (`Ok`).
 async fn serve(
     client: &mut AgentsClient<Channel>,
-    desired: &watch::Sender<Vec<vm::VmSpec>>,
+    desired: &watch::Sender<Option<Vec<vm::VmSpec>>>,
     reports: &mut mpsc::UnboundedReceiver<ObservedState>,
     pending: &mut Option<ObservedState>,
 ) -> Result<(), ()> {
@@ -119,7 +129,7 @@ async fn serve(
         tokio::select! {
             incoming = stream.next() => match incoming {
                 Some(Ok(state)) => {
-                    let _unused = desired.send(vm::validate_all(&state.vms));
+                    let _unused = desired.send(Some(vm::validate_all(&state.vms)));
                 }
                 Some(Err(error)) => {
                     tracing::warn!(error = %error, "watch broke");
@@ -131,8 +141,8 @@ async fn serve(
                 }
             },
             incoming = reports.recv() => match incoming {
-                Some(report) => match client.report(report.clone()).await {
-                    Ok(_) => *pending = None,
+                Some(report) => match send(client, report.clone()).await {
+                    Ok(()) => *pending = None,
                     Err(error) => {
                         *pending = Some(report);
                         tracing::warn!(error = %error, "report was not sent");
@@ -148,7 +158,7 @@ async fn serve(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::TempDir;
+    use crate::test_support::{self, TempDir};
     use agent_protocol::agents_server::{Agents, AgentsServer};
     use agent_protocol::{DesiredState, DesiredVm, ObservedVm, VmState};
     use std::pin::Pin;
@@ -246,25 +256,18 @@ mod tests {
 
     fn desired_vm(generation: u64) -> DesiredVm {
         DesiredVm {
-            id: "11111111-1111-1111-1111-111111111111".to_owned(),
             generation,
-            name: "vm-one".to_owned(),
-            cpus: 1,
-            memory_mib: 512,
-            disk_gib: 1,
-            image_id: "22222222-2222-2222-2222-222222222222".to_owned(),
-            user_name: "raka".to_owned(),
-            password_hash: "$6$salt$hash".to_owned(),
+            ..test_support::desired_vm()
         }
     }
 
     async fn wait_for_desired(
-        rx: &mut watch::Receiver<Vec<vm::VmSpec>>,
+        rx: &mut watch::Receiver<Option<Vec<vm::VmSpec>>>,
         generation: u64,
     ) -> Vec<vm::VmSpec> {
         tokio::time::timeout(Duration::from_secs(15), async {
             loop {
-                let current = rx.borrow().clone();
+                let current = rx.borrow().clone().unwrap_or_default();
                 if current.iter().any(|one| one.generation == generation) {
                     return current;
                 }
@@ -301,7 +304,7 @@ mod tests {
         let dir = TempDir::new("connection");
         let mut server = start(&dir);
         let socket = server.socket.clone();
-        let (desired_tx, mut desired_rx) = watch::channel(Vec::new());
+        let (desired_tx, mut desired_rx) = watch::channel(None);
         let (reports_tx, reports_rx) = mpsc::unbounded_channel();
         let run_task = tokio::spawn(run(socket.clone(), desired_tx, reports_rx));
 

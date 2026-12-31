@@ -1,8 +1,7 @@
 //! Makes `disk.raw` from the image `atlasd` put in the data folder: a raw file with holes,
-//! resized to the VM's disk, made as `disk.raw.part` and renamed into place.
+//! resized to the VM's disk, made next to the VM's folder and moved into it when it is complete.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use crate::Programs;
@@ -11,23 +10,21 @@ use crate::vm::{self, VmSpec};
 
 pub(crate) async fn make(programs: &Programs, data: &Path, vm: &VmSpec) -> Result<(), String> {
     let image = vm::image_path(data, vm.image_id);
-    let image_is_real = fs::symlink_metadata(&image)
-        .is_ok_and(|metadata| metadata.is_file() && !metadata.file_type().is_symlink());
+    let image_is_real = fs::symlink_metadata(&image).is_ok_and(|metadata| metadata.is_file());
     if !image_is_real {
         return Err(format!("image {} is not a regular file", vm.image_id));
     }
     let dir = vm::ensure_folder(data, vm.id)?;
-    let part = vm::part_path(&dir.join("disk.raw"));
+    let part = vm::part_path(data, vm.id, "disk.raw");
     vm::remove_part(&part)?;
     let built = build(programs, vm, &image, &part).await;
     if let Err(error) = &built {
         crate::best_effort(vm::remove_part(&part));
         return Err(error.clone());
     }
-    fs::set_permissions(&part, fs::Permissions::from_mode(0o660))
-        .map_err(|error| format!("{}: {error}", part.display()))?;
-    fs::rename(&part, dir.join("disk.raw"))
-        .map_err(|error| format!("rename {}: {error}", part.display()))
+    // Writing gigabytes to the disk takes a while, and the other VMs do not wait for it.
+    let finish = tokio::task::spawn_blocking(move || vm::finish_part(&part, &dir.join("disk.raw")));
+    finish.await.map_err(|error| error.to_string())?
 }
 
 async fn build(programs: &Programs, vm: &VmSpec, image: &Path, part: &Path) -> Result<(), String> {
@@ -62,15 +59,8 @@ mod tests {
 
     fn vm() -> VmSpec {
         vm::validate(&DesiredVm {
-            id: "11111111-1111-1111-1111-111111111111".to_owned(),
-            generation: 1,
-            name: "vm-one".to_owned(),
-            cpus: 1,
-            memory_mib: 512,
             disk_gib: 3,
-            image_id: "22222222-2222-2222-2222-222222222222".to_owned(),
-            user_name: "raka".to_owned(),
-            password_hash: "$6$salt$hash".to_owned(),
+            ..test_support::desired_vm()
         })
         .unwrap()
     }
@@ -108,7 +98,7 @@ mod tests {
         make(&programs, data.path(), &checked).await.unwrap();
         let dir = vm::vm_dir(data.path(), checked.id);
         assert!(dir.join("disk.raw").exists());
-        assert!(!vm::part_path(&dir.join("disk.raw")).exists());
+        assert!(!vm::part_path(data.path(), checked.id, "disk.raw").exists());
         let calls = fs::read_to_string(tools.path().join("calls.log")).unwrap();
         assert!(calls.contains("convert\n-f\nqcow2\n-O\nraw\n"), "{calls}");
         assert!(calls.contains("resize\n-q\n-f\nraw\n"), "{calls}");
@@ -128,7 +118,11 @@ mod tests {
             ..Programs::default()
         };
         let dir = vm::ensure_folder(data.path(), checked.id).unwrap();
-        fs::write(vm::part_path(&dir.join("disk.raw")), b"half made").unwrap();
+        fs::write(
+            vm::part_path(data.path(), checked.id, "disk.raw"),
+            b"half made",
+        )
+        .unwrap();
         make(&programs, data.path(), &checked).await.unwrap();
         assert!(dir.join("disk.raw").exists());
     }
@@ -145,7 +139,7 @@ mod tests {
         assert!(error.contains("qemu-img"), "{error}");
         let dir = vm::vm_dir(data.path(), checked.id);
         assert!(!dir.join("disk.raw").exists());
-        assert!(!vm::part_path(&dir.join("disk.raw")).exists());
+        assert!(!vm::part_path(data.path(), checked.id, "disk.raw").exists());
     }
 
     #[tokio::test]

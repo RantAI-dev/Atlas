@@ -2,11 +2,14 @@
 //! arguments, never through a shell.
 
 use std::collections::HashSet;
+use std::time::Duration;
 
 use tokio::process::Command;
 use uuid::Uuid;
 
 use crate::Programs;
+
+const PATIENCE: Duration = Duration::from_secs(10);
 
 pub(crate) fn unit_name(id: Uuid) -> String {
     format!("atlas-vm@{id}.service")
@@ -53,18 +56,13 @@ fn truncate(text: &str) -> String {
     format!("{}…", &text[..end])
 }
 
-/// The ids of the VM units systemd says are active, from one `show` for all `atlas-vm@*.service`.
-/// A unit that ended is no longer listed as active, so it is simply absent here.
+/// The ids of the VM units that systemd says are on, from one `show` for all `atlas-vm@*.service`.
+/// One that is only starting or stopping has a process too. One that ended is not listed.
 pub(crate) async fn active(programs: &Programs) -> Result<HashSet<Uuid>, String> {
-    let shown = run(
-        &programs.systemctl,
-        &[
-            "show",
-            "--property=Id,ActiveState,SubState",
-            "atlas-vm@*.service",
-        ],
-    )
-    .await?;
+    let arguments = ["show", "--property=Id,ActiveState", "atlas-vm@*.service"];
+    let shown = run(&programs.systemctl, &arguments);
+    let shown = tokio::time::timeout(PATIENCE, shown).await;
+    let shown = shown.map_err(|error| format!("systemctl: {error}"))??;
     Ok(parse_active(&shown))
 }
 
@@ -74,7 +72,8 @@ pub(crate) fn parse_active(shown: &str) -> HashSet<Uuid> {
     for line in shown.lines() {
         if let Some(unit) = line.strip_prefix("Id=") {
             current = unit_id(unit);
-        } else if line == "ActiveState=active"
+        } else if let Some(state) = line.strip_prefix("ActiveState=")
+            && !matches!(state, "inactive" | "failed")
             && let Some(id) = current
         {
             active.insert(id);
@@ -108,13 +107,16 @@ mod tests {
     #[test]
     fn only_active_vm_units_are_active() {
         let shown = format!(
-            "Id=atlas-vm@{ID}.service\nActiveState=active\nSubState=running\n\n\
-             Id=atlas-vm@{OTHER}.service\nActiveState=inactive\nSubState=dead\n\n\
-             Id=other.service\nActiveState=active\nSubState=running\n"
+            "Id=atlas-vm@{ID}.service\nActiveState=STATE\n\n\
+             Id=atlas-vm@{OTHER}.service\nActiveState=inactive\n\n\
+             Id=other.service\nActiveState=active\n"
         );
-        let active = parse_active(&shown);
-        assert_eq!(active.len(), 1);
-        assert!(active.contains(&Uuid::parse_str(ID).unwrap()));
+        let on = |state: &str| parse_active(&shown.replace("STATE", state));
+        let one = HashSet::from([Uuid::parse_str(ID).unwrap()]);
+        for state in ["active", "activating", "deactivating"] {
+            assert_eq!(on(state), one, "{state}");
+        }
+        assert!(on("failed").is_empty());
     }
 
     #[test]

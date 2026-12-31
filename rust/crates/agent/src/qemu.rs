@@ -33,20 +33,16 @@ pub(crate) fn args(vm: &VmSpec) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support;
     use crate::vm::validate;
     use agent_protocol::DesiredVm;
 
     fn vm() -> VmSpec {
         validate(&DesiredVm {
-            id: "11111111-1111-1111-1111-111111111111".to_owned(),
-            generation: 1,
-            name: "vm-one".to_owned(),
             cpus: 2,
             memory_mib: 1024,
             disk_gib: 3,
-            image_id: "22222222-2222-2222-2222-222222222222".to_owned(),
-            user_name: "raka".to_owned(),
-            password_hash: "$6$salt$hash".to_owned(),
+            ..test_support::desired_vm()
         })
         .unwrap()
     }

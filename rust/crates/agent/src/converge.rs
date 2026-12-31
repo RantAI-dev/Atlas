@@ -2,7 +2,8 @@
 //! gathers the facts and carries the decision out.
 //!
 //! The rules: a step whose result is there is skipped; the same generation is never started
-//! twice, and a larger one is started when the unit is not active; nothing is stopped here.
+//! twice, and a larger one is started when the unit is not active; nothing is stopped here, and
+//! nothing is made for a VM that is on.
 //! `running` in the facts is QMP saying so, which only counts while the unit is active.
 
 use agent_protocol::VmState;
@@ -50,51 +51,67 @@ impl Step {
 pub(crate) struct Decision {
     pub(crate) steps: Vec<Step>,
     pub(crate) state: VmState,
-    /// The generation to report: the last one started, or the one being prepared.
+    /// The generation that `state` is about.
     pub(crate) generation: u64,
 }
 
 pub(crate) fn decide(vm: &VmSpec, facts: &Facts) -> Decision {
     let generation = vm.generation;
-    let mut steps = Vec::new();
-    if !facts.has_disk {
-        steps.push(Step::MakeDisk);
-    }
-    if !facts.has_seed {
-        steps.push(Step::MakeSeed);
-    }
-    if !facts.has_args {
-        steps.push(Step::MakeArgs);
-    }
-    let files_ready = steps.is_empty();
-    let started_for_gen = facts.started == Some(generation);
-    if facts.unit_active {
-        let not_recorded = facts.started.is_none_or(|started| started < generation);
-        if not_recorded && !started_for_gen {
-            steps.push(Step::RecordStarted);
+    let was_started = facts.started.is_some_and(|started| started >= generation);
+    let (steps, state) = match (facts.unit_active, was_started) {
+        (true, _) => {
+            let steps = if was_started {
+                Vec::new()
+            } else {
+                vec![Step::RecordStarted]
+            };
+            (steps, state_of_active(facts))
         }
-    } else if files_ready && facts.started.is_none_or(|started| started < generation) {
-        steps.push(Step::Start);
-    }
-    let state = if facts.unit_active && facts.qmp_running {
-        VmState::Running
-    } else if !facts.unit_active && started_for_gen && files_ready {
-        VmState::Stopped
-    } else {
-        VmState::Preparing
-    };
-    let reported = if facts.unit_active && !steps.contains(&Step::RecordStarted) {
-        facts
-            .started
-            .filter(|started| *started <= generation)
-            .unwrap_or(generation)
-    } else {
-        generation
+        (false, true) => (Vec::new(), VmState::Stopped),
+        (false, false) => (steps_to_start(facts), VmState::Preparing),
     };
     Decision {
         steps,
         state,
-        generation: reported,
+        generation,
+    }
+}
+
+/// Something is being made or started for it now, so what is there says nothing yet.
+pub(crate) fn in_the_making(vm: &VmSpec) -> Decision {
+    Decision {
+        steps: Vec::new(),
+        state: VmState::Preparing,
+        generation: vm.generation,
+    }
+}
+
+/// What is missing is made first, and the start follows at the next look.
+fn steps_to_start(facts: &Facts) -> Vec<Step> {
+    // Never a new disk for a VM that ran before: that would pass for its own, without its data. Without a
+    // disk QEMU ends at once, and the VM is off.
+    let needs_disk = !facts.has_disk && facts.started.is_none();
+    let missing = [
+        (needs_disk, Step::MakeDisk),
+        (!facts.has_seed, Step::MakeSeed),
+        (!facts.has_args, Step::MakeArgs),
+    ];
+    let missing: Vec<Step> = missing
+        .into_iter()
+        .filter_map(|(is_missing, step)| is_missing.then_some(step))
+        .collect();
+    if missing.is_empty() {
+        vec![Step::Start]
+    } else {
+        missing
+    }
+}
+
+fn state_of_active(facts: &Facts) -> VmState {
+    if facts.qmp_running {
+        VmState::Running
+    } else {
+        VmState::Preparing
     }
 }
 
@@ -105,11 +122,7 @@ pub(crate) fn orphan(facts: &Facts) -> Option<Decision> {
     }
     Some(Decision {
         steps: Vec::new(),
-        state: if facts.qmp_running {
-            VmState::Running
-        } else {
-            VmState::Preparing
-        },
+        state: state_of_active(facts),
         generation: facts.started.unwrap_or(0),
     })
 }
@@ -117,20 +130,14 @@ pub(crate) fn orphan(facts: &Facts) -> Option<Decision> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support;
     use crate::vm::validate;
     use agent_protocol::DesiredVm;
 
     fn vm(generation: u64) -> VmSpec {
         validate(&DesiredVm {
-            id: "11111111-1111-1111-1111-111111111111".to_owned(),
             generation,
-            name: "vm-one".to_owned(),
-            cpus: 1,
-            memory_mib: 512,
-            disk_gib: 1,
-            image_id: "22222222-2222-2222-2222-222222222222".to_owned(),
-            user_name: "raka".to_owned(),
-            password_hash: "$6$salt$hash".to_owned(),
+            ..test_support::desired_vm()
         })
         .unwrap()
     }
@@ -197,8 +204,8 @@ mod tests {
         let mut facts = ready();
         facts.started = Some(3);
         let decision = decide(&vm(2), &facts);
-        assert!(!decision.steps.contains(&Step::Start));
-        assert_eq!(decision.state, VmState::Preparing);
+        assert!(decision.steps.is_empty());
+        assert_eq!(decision.state, VmState::Stopped);
     }
 
     #[test]
@@ -243,17 +250,27 @@ mod tests {
     }
 
     #[test]
-    fn making_a_disk_while_qmp_says_running_reports_preparing_or_running() {
-        // The files are remade by renaming over them; QEMU keeps the opened ones. The state
-        // still follows QMP.
+    fn nothing_is_made_for_a_vm_that_is_on_or_has_ended() {
+        // QEMU can remove the files of its own folder.
+        let mut facts = Facts {
+            started: Some(1),
+            unit_active: true,
+            qmp_running: true,
+            ..Facts::default()
+        };
+        assert!(decide(&vm(1), &facts).steps.is_empty());
+        facts.unit_active = false;
+        let decision = decide(&vm(1), &facts);
+        assert!(decision.steps.is_empty());
+        assert_eq!(decision.state, VmState::Stopped);
+    }
+
+    #[test]
+    fn a_vm_that_ran_before_never_gets_a_new_disk() {
         let mut facts = ready();
         facts.has_disk = false;
         facts.started = Some(1);
-        facts.unit_active = true;
-        facts.qmp_running = true;
-        let decision = decide(&vm(1), &facts);
-        assert_eq!(decision.steps, vec![Step::MakeDisk]);
-        assert_eq!(decision.state, VmState::Running);
+        assert_eq!(decide(&vm(2), &facts).steps, vec![Step::Start]);
     }
 
     #[test]

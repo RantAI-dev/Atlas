@@ -4,7 +4,7 @@
 //! left, with mode 0660.
 
 use std::fs;
-use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+use std::os::unix::fs::DirBuilderExt;
 use std::path::Path;
 
 use serde_json::json;
@@ -39,8 +39,8 @@ pub(crate) fn user_data(vm: &VmSpec) -> String {
 
 pub(crate) async fn make(programs: &Programs, data: &Path, vm: &VmSpec) -> Result<(), String> {
     let dir = vm::ensure_folder(data, vm.id)?;
-    let folder = dir.join("seed.part");
-    let part = vm::part_path(&dir.join("seed.iso"));
+    let folder = vm::part_path(data, vm.id, "seed");
+    let part = vm::part_path(data, vm.id, "seed.iso");
     vm::remove_part(&folder)?;
     vm::remove_part(&part)?;
     let built = build(programs, vm, &folder, &part).await;
@@ -49,15 +49,12 @@ pub(crate) async fn make(programs: &Programs, data: &Path, vm: &VmSpec) -> Resul
         crate::best_effort(vm::remove_part(&part));
         return Err(error);
     }
-    fs::set_permissions(&part, fs::Permissions::from_mode(0o660))
-        .map_err(|error| format!("{}: {error}", part.display()))?;
-    fs::rename(&part, dir.join("seed.iso"))
-        .map_err(|error| format!("rename {}: {error}", part.display()))
+    vm::finish_part(&part, &dir.join("seed.iso"))
 }
 
 async fn build(programs: &Programs, vm: &VmSpec, folder: &Path, part: &Path) -> Result<(), String> {
     let mut builder = fs::DirBuilder::new();
-    builder.mode(0o770);
+    builder.mode(0o700);
     builder
         .create(folder)
         .map_err(|error| format!("seed folder {}: {error}", folder.display()))?;
@@ -83,9 +80,7 @@ async fn build(programs: &Programs, vm: &VmSpec, folder: &Path, part: &Path) -> 
 }
 
 fn write(path: &Path, content: &str) -> Result<(), String> {
-    fs::write(path, content).map_err(|error| format!("write {}: {error}", path.display()))?;
-    fs::set_permissions(path, fs::Permissions::from_mode(0o660))
-        .map_err(|error| format!("{}: {error}", path.display()))
+    fs::write(path, content).map_err(|error| format!("write {}: {error}", path.display()))
 }
 
 #[cfg(test)]
@@ -185,8 +180,8 @@ mod tests {
         make(&programs, data.path(), &plain()).await.unwrap();
         let dir = vm::vm_dir(data.path(), plain().id);
         assert!(dir.join("seed.iso").exists());
-        assert!(!dir.join("seed.part").exists());
-        assert!(!vm::part_path(&dir.join("seed.iso")).exists());
+        assert!(!vm::part_path(data.path(), plain().id, "seed").exists());
+        assert!(!vm::part_path(data.path(), plain().id, "seed.iso").exists());
         let seen = fs::read_to_string(tools.path().join("user-data.seen")).unwrap();
         assert!(seen.starts_with("#cloud-config\n"), "{seen}");
         assert_eq!(
