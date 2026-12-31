@@ -32,7 +32,8 @@ Maintenance: atlas-2
 ## How it is built
 
 QEMU's own migration, driven over QMP, with TLS between the servers. The disk has copies already, so only memory
-moves. The two sides agree with the store on who owns the VM ([ADR-0005](../plan/adr/0005-fencing-before-ha-restart.md)).
+moves. The two sides agree with the store on who owns the VM
+([ADR-0005](../plan/adr/0005-fencing-before-ha-restart.md)).
 
 ## Risks, and what to try first
 

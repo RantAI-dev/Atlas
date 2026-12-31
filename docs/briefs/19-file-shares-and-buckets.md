@@ -35,7 +35,8 @@ behind the same address. Each network sees only its own shares.
 
 ## Risks, and what to try first
 
-- NFS believes the VM who somebody is. A share is safe because of who can reach it, not by its users; the page says so.
+- NFS believes the VM who somebody is. A share is safe because of who can reach it, not by its users; the page says
+  so.
 - What S3 calls work differs between VersityGW now and Ceph later. Promise only what works on both.
 - Many small files. Measure with a million.
 - Probably two specs.

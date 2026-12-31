@@ -15,7 +15,8 @@ GPUs are the dearest part of the server, and somebody keeps a list on paper of w
 
 ## Not in it
 
-One GPU for several VMs (later). GPUs in sandboxes (later). A model engine: feature 32. Moving such a VM while it is on.
+One GPU for several VMs (later). GPUs in sandboxes (later). A model engine: feature 32. Moving such a VM while it is
+on.
 
 ## Screens
 
@@ -35,8 +36,9 @@ belongs to two. Detail: [07](../plan/07-gpu-and-model-serving-seam.md) §2 and �
 
 ## Risks, and what to try first
 
-- **What the last VM left in the GPU's memory.** It is reset and wiped before the next one, and set aside when that
-  fails. Test it with a pattern for every model.
+- **What the last VM left in the GPU's memory.** Each model needs its own tested way to reset and wipe it; one without
+  is not offered. When it fails, the GPU is set aside until the server was restarted.
+- A reset can hit other devices behind the same bridge. They are given out together or not at all (07 §3.1).
 - A GPU shares its group with other parts of the machine on many boards. The check of feature 4 says so before buying.
 - We need the hardware. Without a GPU server for tests nothing here can be shown to work.
 

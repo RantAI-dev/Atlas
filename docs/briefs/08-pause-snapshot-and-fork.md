@@ -10,7 +10,8 @@ same point, and has to do everything before that three times.
 
 ## What it brings
 
-- Sleep after a time without use, and wake when a request comes. Nothing inside notices more than a jump of the clock.
+- Sleep after a time without use, and wake when a request comes. The programs run on; open
+  connections are cut and the clock jumps.
 - A snapshot of a running sandbox, with its memory. New sandboxes start from it.
 - Fork: several copies of one running sandbox at once.
 - Go back: the same sandbox at an earlier snapshot.
@@ -39,7 +40,8 @@ end; what must be new in a copy (tokens, random numbers, names) is replaced befo
 
 - **Losing work silently.** A chain of snapshots that leaves out one changed page is found weeks later. Test with a
   program that checks its own memory, and by cutting the power at every step.
-- Two copies share the secrets that were in memory. The console says so where a copy is made.
+- Two copies share the secrets and random numbers that were in the memory of their programs. The console says so where
+  a copy is made.
 - The kernel has to track changed memory. Check that those of Debian 13 and Ubuntu 26.04 do.
 
 ## Decisions

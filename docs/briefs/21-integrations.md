@@ -1,7 +1,7 @@
 # Brief: Integrations
 
 Product map: 21
-Depends on: 1, 2, 5
+Depends on: 1, 2, 3, 5, 10
 
 ## Problem
 
@@ -32,7 +32,8 @@ https://ops.example.com/atlas            VM started, VM crashed, disk full
 ## How it is built
 
 The provider is made from the same description as the console's types
-([ADR-0022](../plan/adr/0022-one-api-console-cli-mcp.md)). The numbers are those of feature 5 at an address of their own.
+([ADR-0022](../plan/adr/0022-one-api-console-cli-mcp.md)). The numbers are those of feature 5 at an address of their
+own.
 
 ## Risks, and what to try first
 
@@ -46,5 +47,5 @@ The provider is made from the same description as the console's types
 | Id | To decide | Recommended | Answer |
 |---|---|---|---|
 | 21.1 | When the API gets its promise not to change | With this feature: version 1, and changes only by adding | open |
-| 21.2 | Terraform now, or in stage 2 as ADR-0022 says | Now, as on the map. Companies that leave VMware ask for it | open |
+| 21.2 | Terraform now, or in stage 2 as ADR-0022 says | Now, as on the map: companies that leave VMware ask for it. This changes ADR-0022, and the API is then fixed earlier | open |
 | 21.3 | Is the provider in the public registry | Yes, under the name of the company. It needs an account there | open |

@@ -31,8 +31,8 @@ Network                "VM Network"  →  [ office-120 ▾ ]
 
 ## How it is built
 
-`virt-v2v`, which has done this work for years, in a closed-off place of its own without a network: the file comes from
-outside and is read by complicated programs.
+`virt-v2v`, which has done this work for years, in a closed-off place of its own without a network: the file comes
+from outside and is read by complicated programs.
 
 ## Risks, and what to try first
 

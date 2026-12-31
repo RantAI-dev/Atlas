@@ -5,8 +5,8 @@ Depends on: 1, 4, 5
 
 ## Problem
 
-A platform that is feared to be updated is not updated, and its holes stay open. In stage 1 there is one server, and no
-second to fall back on.
+A platform that is feared to be updated is not updated, and its holes stay open. In stage 1 there is one server, and
+no second to fall back on.
 
 ## What it brings
 
@@ -40,6 +40,8 @@ Signed packages ([ADR-0020](../plan/adr/0020-one-package-set-iso-and-installer.m
 
 - **The way back.** New code changes what is stored, and the old code must still read it. Every version is tested both
   ways, from this feature on, with real state from the one before.
+- With encrypted disks a new kernel can make the TPM keep its key back. The key is tied anew before the restart, and
+  the recovery key is asked for first.
 - A power cut in the middle. Test one at every step.
 - The key that signs updates is worth more than any server. Decide who holds it before the first release.
 

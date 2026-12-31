@@ -33,8 +33,9 @@ atlas-2 does not answer since 02:14:07
 
 ## How it is built
 
-[ADR-0005](../plan/adr/0005-fencing-before-ha-restart.md): that a server does not answer is no proof that it is off. Turned
-off over Redfish or IPMI and read back; only then the VM belongs to another server. Detail:
+[ADR-0005](../plan/adr/0005-fencing-before-ha-restart.md): that a server does not answer is no proof that it is off.
+It is turned off over Redfish or IPMI, and that is read back; only then the VM belongs to another server. The disks may
+be on any storage that keeps copies: feature 24, or the pair of feature 26. Detail:
 [02](../plan/02-architecture.md) §7.1.
 
 ## Risks, and what to try first

@@ -33,17 +33,18 @@ office-120      Company   VLAN 120       given by office   3 VMs
 
 ## How it is built
 
-[ADR-0008](../plan/adr/0008-networking-ovn-and-ebpf.md): OVN and Open vSwitch, with etcd as the truth and OVN as a copy
-that can be made again. Detail: [06](../plan/06-networking.md) §1 and §2. The agent has no root
-([ADR-0025](../plan/adr/0025-how-a-vm-runs.md)), and a network card needs it: slices S3 and S4 of feature 1 decide what
-the small part with root is, and this feature uses it.
+[ADR-0008](../plan/adr/0008-networking-ovn-and-ebpf.md): OVN and Open vSwitch, with etcd as the truth and OVN as a
+copy that can be made again. Detail: [06](../plan/06-networking.md) §1 and §2. The agent has no root
+([ADR-0025](../plan/adr/0025-how-a-vm-runs.md)), and a network card needs it: slices S3 and S4 of feature 1 decide
+what the small part with root is, and this feature uses it.
 
 ## Risks, and what to try first
 
 - A wrong change to the server's own network cuts off the console. A change is taken back by itself when nobody
   confirms it within 60 seconds.
 - Moving from the simple network of feature 1 to OVN while VMs are on. Try it on a server with running VMs first.
-- The office switch must let the VLAN through. The page has to say what it sees on the cable, or support will be asked.
+- The office switch must let the VLAN through. The page has to say what it sees on the cable, or support will be
+  asked.
 
 ## Decisions
 

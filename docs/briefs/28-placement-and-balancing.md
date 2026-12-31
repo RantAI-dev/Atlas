@@ -30,7 +30,8 @@ db-01 and db-02 are kept apart                            Must
 ## How it is built
 
 The choice of the server exists since feature 1, with one answer. Here it gets rules: first strike out what cannot be,
-then compare the rest. Always in one transaction with the room it takes ([02](../plan/02-architecture.md) §4.4).
+then compare the rest. The restart of feature 25 and the moves of 27 ask the same code, so the rules hold there too.
+Always in one transaction with the room it takes ([02](../plan/02-architecture.md) §4.4).
 
 ## Risks, and what to try first
 

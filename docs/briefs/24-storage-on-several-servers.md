@@ -32,7 +32,8 @@ Room for a repair           yes, until 72 TiB
 ## How it is built
 
 Ceph from three servers on, set up by Atlas and not by the administrator ([05](../plan/05-storage.md) §3,
-[ADR-0009](../plan/adr/0009-storage-tiers-and-explicit-promotion.md)). A disk moves with QEMU's own copy.
+[ADR-0009](../plan/adr/0009-storage-tiers-and-explicit-promotion.md)). QEMU copies a disk while the VM is on;
+Atlas compares both, records the change-over and keeps the old one for 7 days (05 §5).
 
 ## Risks, and what to try first
 

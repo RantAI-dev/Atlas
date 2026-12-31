@@ -31,14 +31,17 @@ san-01            iSCSI   not reachable for 3 min     6 VMs wait     [ Details ]
 
 ## How it is built
 
-A second and a third kind behind the interface of feature 10. NFS holds disks as files. An iSCSI target becomes a volume
-group, used by one server.
+A second and a third kind behind the interface of feature 10. NFS holds disks as files. An iSCSI target becomes a
+volume group, used by one server.
 
 ## Risks, and what to try first
 
 - **The storage goes away while VMs write.** They must wait and go on, and not lose data or be started twice. Pull the
   cable, for a minute and for an hour, before the design.
-- Two servers on one iSCSI target destroy it without care. Feature 25 depends on this; keep it to one server until then.
+- Two servers on one iSCSI target destroy it without care. Feature 25 depends on this; keep it to one server until
+  then.
+- Storage that does not answer often gives no error at all: reads and writes just hang, and with them commands to
+  QEMU. Atlas has to notice it by itself, and stopping such a VM may need the server to be restarted.
 - Speed over NFS. Say what we measured, and on what.
 
 ## Decisions
@@ -46,5 +49,5 @@ group, used by one server.
 | Id | To decide | Recommended | Answer |
 |---|---|---|---|
 | 16.1 | NFS or iSCSI first | NFS. Easier, and nearly every company has one | open |
-| 16.2 | When the storage is away | VMs wait without a limit, shown as Paused with the reason | open |
+| 16.2 | When the storage is away | VMs wait and are never stopped by Atlas; the page says since when and why. Feature 25 decides what may end the waiting | open |
 | 16.3 | Which products we vouch for | Two that a first customer has. The rest can be tried | open |

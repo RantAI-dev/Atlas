@@ -34,13 +34,13 @@ Two servers: if atlas-1 dies, the console is away too.   [ Why, and what helps ]
 ## How it is built
 
 `atlasd` and the agent already talk over a protocol, today over a local socket; here it goes over the network with a
-certificate for each server ([ADR-0004](../plan/adr/0004-agent-initiated-host-protocol.md)). A server joins etcd first as
-a learner. Networks over servers are OVN with Geneve. Steps: [02](../plan/02-architecture.md) §9.
+certificate for each server ([ADR-0004](../plan/adr/0004-agent-initiated-host-protocol.md)). A server joins etcd first
+as a learner. Networks over servers are OVN with Geneve. Steps: [02](../plan/02-architecture.md) §9.
 
 ## Risks, and what to try first
 
-- **Two servers are not safer than one**: with two votes, losing either stops the control plane. Until there is a third
-  vote (feature 26), one server holds the state and the page says what that means.
+- **Two servers are not safer than one**: with two votes, losing either stops the control plane. Until there is a
+  third vote (feature 26), one server holds the state and the page says what that means.
 - Whoever joins sees everything. The code works once, for one hour, and the new server is confirmed in the console.
 - Networks with a smaller packet size between servers lose data in silence. The join tests it.
 

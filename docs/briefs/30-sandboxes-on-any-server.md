@@ -1,12 +1,12 @@
 # Brief: Sandboxes on any server
 
 Product map: 30
-Depends on: 6, 7, 8, 23, 24
+Depends on: 6, 7, 8, 19, 23, 24
 
 ## Problem
 
-A paused sandbox can wake up only where it fell asleep. If that server is full, in maintenance or dead, the work of the
-agent waits or is gone.
+A paused sandbox can wake up only where it fell asleep. If that server is full, in maintenance or dead, the work of
+the agent waits or is gone.
 
 ## What it brings
 
@@ -32,8 +32,9 @@ half are faster than                 …               …
 
 ## How it is built
 
-[04](../plan/04-sandboxes.md) §6. The saved memory lies in shared storage. A server first gets the right to wake the
-sandbox and only then starts it, so that it never runs twice. The memory is loaded while it already runs.
+[04](../plan/04-sandboxes.md) §6. Saved memory and files stay on the server; what differs from the template is also
+sent to the object store of the cluster (feature 19). Another server first gets the right to wake the sandbox, then
+fetches that part, and only then starts it, so that it never runs twice.
 
 ## Risks, and what to try first
 
@@ -46,6 +47,6 @@ sandbox and only then starts it, so that it never runs twice. The memory is load
 
 | Id | To decide | Recommended | Answer |
 |---|---|---|---|
-| 30.1 | Where saved memory goes | To its server at once and to shared storage right after; safe only then, and the API says which | open |
-| 30.2 | A server without shared storage | Sandboxes stay on their server, and the page says it | open |
+| 30.1 | When a pause is finished | At once on its own server. The copy for the others follows, and the API says when it is there | open |
+| 30.2 | A server that dies before the copy is there | That pause is lost, and the API says so. Waiting for the copy at every pause would make all of them slow | open |
 | 30.3 | A sandbox that was on when its server died | Gone, with a clear error. Whoever needs more makes snapshots | open |

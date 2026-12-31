@@ -31,13 +31,14 @@ The way back is open until you choose "Finish".
 
 ## How it is built
 
-[11](../plan/11-appliance-install-upgrade.md) §5 has the order and what can be taken back in each part, written for whole
-system images; for packages ([ADR-0020](../plan/adr/0020-one-package-set-iso-and-installer.md)) the way back of a server is
-that of feature 22.
+[11](../plan/11-appliance-install-upgrade.md) §5 has the order and what can be taken back in each part, written for
+whole system images; for packages ([ADR-0020](../plan/adr/0020-one-package-set-iso-and-installer.md)) the way back of
+a server is that of feature 22.
 
 ## Risks, and what to try first
 
 - Old and new work together for hours. Each version is tested in a mixed cluster, with VMs moving both ways.
+- Encrypted servers must start alone after each restart: the step of feature 22 for the TPM, on every server.
 - Storage that is still repairing itself when the next server goes. The round waits for full copies, always.
 - Some things cannot be taken back: the formats of etcd, Ceph and OVN. They change only at "Finish".
 

@@ -39,10 +39,12 @@ copies of the copies in a network that is closed off.
 
 ## Risks, and what to try first
 
-- **Both sites live**, because only the line between them was cut. A failover demands that the first site is off or that
-  a person signs for it, and a site that comes back starts nothing before it has asked.
+- **Both sites live**, because only the line between them was cut. A failover demands that the first site is off or
+  that a person signs for it, and a site that comes back starts nothing before it has asked.
 - A practice run that reaches the real world: mails sent twice, orders placed. The closed network is tested first.
-- VMs that belong together are copied at different moments. A plan copies them at one point in time.
+- VMs that belong together are copied at different moments. To copy them at one moment, all have to hold their writes
+  together. Try what that costs; without it the page says that each VM is right only for itself.
+- A line that is slower than the VMs write never catches up. Atlas measures it and says what the plan can keep.
 
 ## Decisions
 
@@ -50,4 +52,5 @@ copies of the copies in a network that is closed off.
 |---|---|---|---|
 | 36.1 | Who starts a failover | A person, always. The cost of a wrong one is too high | open |
 | 36.2 | How often it is copied | Every 15 minutes at first; the shortest is 5, once we measured it | open |
-| 36.3 | Room at the second site | Kept free or used by VMs that may be shut down. The plan says if there is enough | open |
+| 36.3 | Going back, after both sites have written | The second site is right. What the first one wrote last is kept as a snapshot for a person to look at, never mixed in | open |
+| 36.4 | Room at the second site | Kept free or used by VMs that may be shut down. The plan says if there is enough | open |

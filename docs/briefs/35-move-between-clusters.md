@@ -37,8 +37,8 @@ what changed. The layer of feature 34 says who owns the VM, and only one site ca
 
 ## Risks, and what to try first
 
-- **The VM starts at both.** The old one is locked in the store of its cluster before the new one may start, and only a
-  person unlocks it.
+- **The VM starts at both.** The old one is locked in the store of its cluster before the new one may start, and only
+  a person unlocks it.
 - The connection is lost in the middle of the change of owner. Then it belongs to the old site; test every step.
 - A slow line: 200 GiB at 100 Mbit/s are almost five hours. It is calculated and shown first.
 

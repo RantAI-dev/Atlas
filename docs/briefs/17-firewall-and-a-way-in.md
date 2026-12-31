@@ -38,7 +38,8 @@ card of the VM, so it holds in the same network too.
 
 ## Risks, and what to try first
 
-- A rule that opens more than meant. Every rule is shown as a sentence with how many VMs it touches, before it is saved.
+- A rule that opens more than meant. Every rule is shown as a sentence with how many VMs it touches, before it is
+  saved.
 - Open connections when a rule is taken away: they must end.
 - Company networks have a rule for the same thing. The page says what Atlas does and what the company's firewall must.
 

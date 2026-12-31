@@ -5,8 +5,8 @@ Depends on: 1, 3, 10, 12
 
 ## Problem
 
-Most companies have Windows Server for their directory, their files and old applications. Its installer does not find a
-disk or a network that was made for Linux.
+Most companies have Windows Server for their directory, their files and old applications. Its installer does not find
+a disk or a network that was made for Linux.
 
 ## What it brings
 
@@ -33,11 +33,12 @@ Your ISO                 windows-server-2025.iso          [ Choose another ]
 ## How it is built
 
 QEMU with UEFI and `swtpm`; the drivers of the virtio project on a second disc. The state of the TPM and of UEFI
-belongs to the VM and goes with it into every copy and backup.
+belongs to the VM: it goes into its backups, and a clone or a VM from a template gets a new, empty TPM.
 
 ## Risks, and what to try first
 
 - **The TPM is part of the data.** A backup without it is a BitLocker disk that nobody can open. Test the restore.
+- A clone of a disk with BitLocker asks for the recovery key, because its TPM is new. Atlas warns before.
 - Which signed drivers we may hand on, and in which form. Read the licence before the design.
 - Installing Windows takes long, so tests need a prepared image and a machine of their own.
 

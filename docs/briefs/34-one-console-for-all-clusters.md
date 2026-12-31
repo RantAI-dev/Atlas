@@ -38,6 +38,8 @@ from above. A cluster calls the layer, never the other way round, as an agent ca
 
 - **A quota over sites that cannot always talk.** Each site gets a share that it may give out alone; the layer moves
   shares. Simple, and never more than the total. Try it on paper against ten cut connections first.
+- The layer dies with the cluster it runs on. What it knows has to be copied to a second cluster all the time, and a
+  person moves it there; by itself it could end up running twice.
 - Somebody who was dismissed can still sign in at a site that is cut off. Decision 34.3.
 - Two clusters that already exist, with the same names for different things, are joined. Atlas shows them and asks.
 
@@ -45,7 +47,7 @@ from above. A cluster calls the layer, never the other way round, as an agent ca
 
 | Id | To decide | Recommended | Answer |
 |---|---|---|---|
-| 34.1 | Where the layer runs | As a role on one of the clusters, that another can take over. No extra machine | open |
+| 34.1 | Where the layer runs | As a role on one of the clusters, with a copy on a second one that a person can switch to. No extra machine | open |
 | 34.2 | How a total quota is shared out | By hand at first, with a suggestion | open |
-| 34.3 | How long a cut-off site believes what it knows about people | 24 hours; then only its local administrator | open |
+| 34.3 | How long a cut-off site believes what it knows about people | A choice between safety and work going on: 24 hours, to be shortened by the administrator; then only its local administrator | open |
 | 34.4 | Do projects span sites | Yes. A project is the same everywhere, and each thing in it has one site | open |

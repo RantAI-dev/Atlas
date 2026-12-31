@@ -17,7 +17,8 @@ notice.
 
 ## Not in it
 
-Numbers for Prometheus: feature 21. Logs and audit to another system: feature 20. Numbers from inside a VM: feature 12.
+Numbers for Prometheus: feature 21. Logs and audit to another system: feature 20. Numbers from inside a VM: feature
+12.
 
 ## Screens
 

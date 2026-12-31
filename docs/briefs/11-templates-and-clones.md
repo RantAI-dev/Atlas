@@ -36,8 +36,9 @@ the API of sandboxes ([04](../plan/04-sandboxes.md) §2.2).
 
 ## Risks, and what to try first
 
-- A copy of a VM has the same host keys, machine id and passwords. For Linux images that listen to cloud-init Atlas
-  renews them; for the rest it warns. Windows needs its own tool (feature 13).
+- A copy of a VM has the same host keys, machine id and passwords. cloud-init makes new host keys, but leaves the
+  other two. So making a template cleans them from the copy, and Atlas warns where it cannot. Windows needs its own
+  tool (feature 13).
 - A shared copy keeps its template alive, and a template that looks deleted still uses disk.
 - Half of 50 VMs fail for lack of room. Room for all is taken first, or none is made.
 

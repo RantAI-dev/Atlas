@@ -67,7 +67,7 @@ Download a VM to take it elsewhere	14
 Scheduled backup to S3 or NFS, kept by rules	15
 Encrypted and incremental backup	15
 Restore, and trying a restore	15
-Backups that nobody can change or delete for a time	15
+Backups that nobody can change or delete for a time, on S3 with Object Lock	15
 Backup and restore of Atlas itself	15
 NFS and iSCSI storage the company owns	16
 Firewall rules, security groups	17

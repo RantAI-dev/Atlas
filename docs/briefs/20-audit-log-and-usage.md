@@ -31,20 +31,21 @@ Activity         from 1 Mar to 31 Mar     who: anybody     what: opened a screen
 
 ## How it is built
 
-The records of feature 1 (D19), kept for 365 days. [ADR-0017](../plan/adr/0017-observability-and-audit.md) also wants each
-entry tied to the one before, so that a missing one shows. Usage is added up from what was asked for, not from what was
-used, as the quota is.
+The records of feature 1 (D19), kept for 365 days. [ADR-0017](../plan/adr/0017-observability-and-audit.md) also wants
+each entry tied to the one before, so that a missing one shows. Usage is added up from what was asked for, not from
+what was used, as the quota is.
 
 ## Risks, and what to try first
 
 - An administrator who can delete entries. Sending them on at once is the real protection; the page says so.
-- Millions of entries, mostly from sandboxes. etcd is not the place for them; decide where before feature 6 writes them.
+- Millions of entries, mostly from sandboxes. ADR-0017 keeps them out of etcd, in files that only grow. The slice of
+  feature 1 that records the first entry has to begin that way.
 - An entry must never hold a password or a key.
 
 ## Decisions
 
 | Id | To decide | Recommended | Answer |
 |---|---|---|---|
-| 20.1 | When the other system is away | Atlas works on, keeps the entries and warns. It does not refuse work | open |
+| 20.1 | When the system that gets a copy of the entries is away | Atlas works on, keeps them and sends them later. Only when it cannot record an entry itself does it refuse a change, as ADR-0017 says | open |
 | 20.2 | What usage counts | What was set aside for the VM while it was on, and the disk always | open |
 | 20.3 | Who sees the activity of a project | Its administrators, and a new role that may only read it: auditor | open |

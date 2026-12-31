@@ -1,7 +1,7 @@
 # Brief: Services and model files
 
 Product map: 32
-Depends on: 18, 19, 23, 31
+Depends on: 18, 19, 23, 24, 31
 
 ## Problem
 
@@ -37,15 +37,16 @@ Address           https://llm-chat.ai.example.com
 
 ## Risks, and what to try first
 
-- **Try the border with the real engine first.** Let its team run it on a VM with a GPU from feature 18, and write down
-  every place where they needed more.
-- Several GPUs that talk to each other are slower in a VM. Measure, before choosing between a VM and the server itself.
+- **Try the border with the real engine first.** Let its team run it on a VM with a GPU from feature 18, and write
+  down every place where they needed more.
+- Several GPUs that talk to each other are slower in a VM. Measure, before choosing between a VM and the server
+  itself.
 - Loading takes minutes. A new copy counts only when it answers.
 
 ## Decisions
 
 | Id | To decide | Recommended | Answer |
 |---|---|---|---|
-| 32.1 | Does a Service run in a VM or straight on the server | In a VM. Straight on the server only by an administrator, on servers set aside for it | open |
+| 32.1 | Does a Service run in a VM or straight on the server | In a VM. Straight on the server only by an administrator, with signed images, on servers set aside for it, as in ADR-0018 | open |
 | 32.2 | Who from the engine's team decides the border with us | A name is needed before the spec | open |
 | 32.3 | More copies under load, by itself | Not by Atlas: the router decides, and Atlas gives it the way to ask | open |

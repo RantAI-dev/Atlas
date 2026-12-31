@@ -37,14 +37,17 @@ Check of this machine                                      2 of 9 need you
 ## How it is built
 
 One set of signed packages, on the ISO and in the installer
-([ADR-0020](../plan/adr/0020-one-package-set-iso-and-installer.md)); `packaging/` already has the accounts and units. The
-way the installer is protected before there is an administrator: [11](../plan/11-appliance-install-upgrade.md) §2.
+([ADR-0020](../plan/adr/0020-one-package-set-iso-and-installer.md)); `packaging/` already has the accounts and units.
+The way the installer is protected before there is an administrator: [11](../plan/11-appliance-install-upgrade.md) §2.
 The disks: [05](../plan/05-storage.md) §2.
 
 ## Risks, and what to try first
 
-- Three systems for every release: the ISO, Debian and Ubuntu. Automate installing all three in VMs before the screens.
+- Three systems for every release: the ISO, Debian and Ubuntu. Automate installing all three in VMs before the
+  screens.
 - Writing to the wrong disk. The preview names a disk by model and serial number, not only by `sda`.
+- A key in the TPM can be tied to the exact boot files, and then an update locks the server. Choose what it is tied to
+  together with feature 22.
 - A mirror for the disk that the server starts from is the fiddly part. Try pulling a disk out while VMs write.
 
 ## Decisions
@@ -53,5 +56,5 @@ The disks: [05](../plan/05-storage.md) §2.
 |---|---|---|---|
 | 4.1 | ISO or installer first | The installer on Debian. A pilot can use it soonest, and the ISO is the same packages | open |
 | 4.2 | How an encrypted server starts after a power cut | By itself with the server's TPM, and a recovery key on paper. Without a TPM somebody types it | open |
-| 4.3 | The smallest server we support | Say it only after feature 6, from measurements. Until then the check warns and does not refuse | open |
+| 4.3 | The smallest server we support | The check warns and does not refuse. The number comes with feature 6, from measurements | open |
 | 4.4 | Licence of Atlas: the repository is public and has none, so nobody may use it yet | Apache-2.0, as the plan proposed. Settle it before the first installation outside | open |

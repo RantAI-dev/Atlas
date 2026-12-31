@@ -39,8 +39,8 @@ web requests for rules by name and for adding keys. When the proxy is away, noth
 
 - To add a key, the proxy opens the encrypted connection, and the sandbox has to trust its certificate. Some programs
   bring their own list. Try the ten most used SDKs.
-- A name can be made to point into the company's network after it was checked. The proxy checks the address it connects
-  to. Attack this first.
+- A name can be made to point into the company's network after it was checked. The proxy checks the address it
+  connects to. Attack this first.
 - Who may use a secret must not be able to choose where it goes.
 
 ## Decisions

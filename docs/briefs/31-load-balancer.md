@@ -14,7 +14,8 @@ two VMs of its own.
 - Atlas asks each VM whether it is well, and leaves out the ones that are not.
 - Certificates: upload one, or have one renewed by itself.
 - For HTTP: to different VMs by name or path.
-- VMs belong to it by tag, so that a new one takes part by itself.
+- VMs belong to it by a group of feature 17, so that a new one in the group takes part by itself. Not by tag: a tag
+  gives nobody anything (D22 of feature 1).
 
 ## Not in it
 
@@ -26,7 +27,7 @@ Load balancers; one with its VMs and their state; the form with "Where from", "W
 well".
 
 ```
-shop.example.com :443    →   tag "web" :8080          212 requests/s
+shop.example.com :443    →   group "web" :8080        212 requests/s
 web-01  well     web-02  well     web-03  left out: answered 503 at 09:14
 ```
 
