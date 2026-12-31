@@ -12,9 +12,13 @@
 ^\.github/
 ^\.githooks/
 ^tests/contract/
-^scripts/(get-tools|dev-etcd|audit-deps|gen-api|duplicates)\.sh$
+^scripts/(get-tools|dev-etcd|dev-server|audit-deps|gen-api|duplicates)\.sh$
 ^rust/(Cargo|clippy|rust-toolchain)\.toml$
 ^rust/crates/architecture/
+^rust/crates/atlasd/tests/
+# What confines a VM, and what the agent may do.
+^packaging/
+^rust/crates/agent-protocol/
 ^web/(biome|knip|tsconfig(\.\w+)?|package)\.json$
 ^web/(bunfig\.toml|scripts/)
 ^verify/(playwright\.config|look)\.ts$

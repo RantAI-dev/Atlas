@@ -12,8 +12,12 @@ use serde_json::Value;
 
 const ALLOWED: &[(&str, &[&str])] = &[
     ("platform", &[]),
-    ("features", &["platform"]),
-    ("atlasd", &["features", "platform"]),
+    ("agent-protocol", &[]),
+    ("logs", &[]),
+    ("features", &["agent-protocol", "platform"]),
+    ("atlasd", &["features", "logs", "platform"]),
+    // It runs as another account on every server, so it has nothing that can reach the store.
+    ("agent", &["agent-protocol", "logs"]),
     ("architecture", &[]),
 ];
 
@@ -22,11 +26,18 @@ const ALLOWED: &[(&str, &[&str])] = &[
 const OWN_LINTS: &[&str] = &[];
 
 /// Libraries that only one crate may use, so there is one place that knows how to talk to what is behind it.
-const ONLY_IN: &[(&str, &str, &str)] = &[(
-    "etcd-client",
-    "platform",
-    "Use state.store. If it lacks something, add it there with a test.",
-)];
+const ONLY_IN: &[(&str, &str, &str)] = &[
+    (
+        "etcd-client",
+        "platform",
+        "Use state.store. If it lacks something, add it there with a test.",
+    ),
+    (
+        "argon2",
+        "platform",
+        "Passwords of Atlas accounts are checked there, and nowhere else.",
+    ),
+];
 
 fn packages() -> Vec<Value> {
     let output = Command::new(env!("CARGO"))

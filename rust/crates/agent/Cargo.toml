@@ -1,0 +1,22 @@
+[package]
+name = "agent"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "atlas-agent"
+path = "src/main.rs"
+
+[dependencies]
+agent-protocol.workspace = true
+futures-util.workspace = true
+logs.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "process", "sync"] }
+tonic.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

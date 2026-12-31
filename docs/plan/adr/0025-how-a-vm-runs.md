@@ -70,7 +70,8 @@ from `qemu64` and its flags; and with `PrivatePIDs=` systemd 257 says that it ma
 - S1 can come without a network in the VM. The network needs root, and arrives with the VM's address in S3; closing
   it off is S4. A part with root of our own is decided there, if systemd and polkit cannot do it.
 - VMs share one account until then. The unit hides their folders and processes from each other.
-- systemd, as root, reads a file that the agent writes: the arguments of QEMU. The review of S1 has to attack that.
+- The agent writes the arguments of QEMU to a file. In the trial systemd read it as root; in S1 the unit's own shell
+  reads it, as the account of the VMs and already confined. The review of S1 has to attack that.
 - Tests need systemd and KVM. `scripts/dev-server.sh` will start the same container as in this trial, also in CI.
 - Without systemd there is no Atlas. Both ways to install (ADR-0020) have it.
 

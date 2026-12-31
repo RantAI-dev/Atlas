@@ -8,7 +8,6 @@
 
 mod app;
 mod config;
-mod log;
 
 use std::error::Error;
 use std::io::Write as _;
@@ -63,7 +62,7 @@ async fn run(command: Command<'_>) -> Result<(), Box<dyn Error>> {
 }
 
 async fn serve(config: Config) -> Result<(), Box<dyn Error>> {
-    log::start(&config.log_level)?;
+    logs::start(&config.log_level)?;
     let state = state(&config).await?;
     let listener = tokio::net::TcpListener::bind(config.listen).await?;
     let (mut terminate, mut interrupt) = (
