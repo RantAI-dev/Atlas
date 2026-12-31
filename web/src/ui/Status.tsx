@@ -2,6 +2,7 @@ import {
   CircleAlert,
   CirclePause,
   CirclePlay,
+  CircleQuestionMark,
   LoaderCircle,
   PowerOff,
   TriangleAlert,
@@ -15,6 +16,7 @@ const kinds = {
   held: { icon: CirclePause, color: "text-warn" },
   warn: { icon: TriangleAlert, color: "text-warn" },
   bad: { icon: CircleAlert, color: "text-bad" },
+  unknown: { icon: CircleQuestionMark, color: "text-warn" },
 };
 
 type Props = { kind: keyof typeof kinds; children: ReactNode };

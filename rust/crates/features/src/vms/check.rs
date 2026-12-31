@@ -19,7 +19,9 @@ impl VmInput {
         let mut check = Check::new();
         self.check_name(&mut check);
         check.range("cpus", self.cpus, 1..=256);
-        check.range("memoryMib", self.memory_mib, 512..=16_777_216);
+        let has_memory = (512..=16_777_216).contains(&self.memory_mib);
+        // With units: a form asks for it in GiB.
+        check.that("memoryMib", has_memory, "Use 512 MiB to 16 TiB.");
         check.range("diskGib", self.disk_gib, 1..=16_384);
         check.that("imageId", image.is_some(), "Choose an image from the list.");
         if let Some(image) = image {

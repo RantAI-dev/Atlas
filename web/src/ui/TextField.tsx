@@ -13,10 +13,13 @@ type Props = {
   /** Shown inside at the end: `GiB`. */
   unit?: string;
   isOptional?: boolean;
+  /** What a password manager may fill in. Left out: nothing. */
+  autoComplete?: "username" | "current-password" | "new-password";
 };
 
 export function TextField(props: Props) {
   const { label, name, type = "text", defaultValue, hint, unit, isOptional } = props;
+  const { autoComplete = "off" } = props;
   const id = useId();
   const { error, onChange } = useFieldError(name);
   const note = error ?? hint;
@@ -28,11 +31,12 @@ export function TextField(props: Props) {
       </label>
       <div className="relative">
         <input
-          {...{ id, name, type, defaultValue, onChange }}
+          {...{ id, name, type, defaultValue, onChange, autoComplete }}
           aria-invalid={error !== undefined}
           aria-describedby={note === undefined ? undefined : `${id}-note`}
-          autoComplete="off"
+          autoCapitalize="none"
           spellCheck={false}
+          step={type === "number" ? "any" : undefined}
           className={`h-9 w-full rounded-control border border-control bg-ink/3 px-2.5 aria-invalid:border-bad ${unit === undefined ? "" : "pr-12"}`}
         />
         {unit !== undefined && (

@@ -1,9 +1,10 @@
-import { CircleAlert, CircleCheck, Info, TriangleAlert } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleQuestionMark, Info, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 
 const kinds = {
   bad: { icon: CircleAlert, tint: "bg-bad/10 dark:bg-bad/14", color: "text-bad" },
   warn: { icon: TriangleAlert, tint: "bg-warn/10 dark:bg-warn/14", color: "text-warn" },
+  unknown: { icon: CircleQuestionMark, tint: "bg-warn/10 dark:bg-warn/14", color: "text-warn" },
   info: { icon: Info, tint: "bg-link/10 dark:bg-link/14", color: "text-link" },
   ok: { icon: CircleCheck, tint: "bg-ok/10 dark:bg-ok/14", color: "text-ok" },
 };

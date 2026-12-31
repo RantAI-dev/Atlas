@@ -133,6 +133,8 @@ jobs:
         with: { workspaces: rust }
       - run: scripts/setup-worktree.sh
       - run: web/node_modules/.bin/playwright install --with-deps chromium
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/atlas/images, key: "vm-images-${{ hashFiles('scripts/dev-server.sh') }}" }
       - run: scripts/verify.sh
       - uses: actions/upload-artifact@v4
         if: always()

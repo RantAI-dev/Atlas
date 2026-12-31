@@ -19,8 +19,10 @@ export type Pages<Row> = {
 export function usePages<Row>(
   key: readonly unknown[],
   load: (query: { cursor?: string }) => Promise<Page<Row>>,
+  options: { refetchInterval?: number } = {},
 ): Pages<Row> {
   const query = useInfiniteQuery<Page<Row>, ApiError>({
+    ...options,
     queryKey: key,
     queryFn: ({ pageParam }) => load(typeof pageParam === "string" ? { cursor: pageParam } : {}),
     initialPageParam: null,

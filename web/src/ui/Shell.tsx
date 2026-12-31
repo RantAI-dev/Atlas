@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
+import { Mark } from "./Mark";
 
 /** The id of the menu, which a button on a small screen opens. */
 export const MENU = "menu";
@@ -41,7 +42,7 @@ export function Shell({ nav, user, children }: Props) {
           translate="no"
           className="mb-4.5 flex h-7 items-center gap-2 px-2 font-semibold text-section"
         >
-          <Mark />
+          <Mark className="size-4.5" />
           Atlas
         </p>
         <nav aria-label="Main" className="grid">
@@ -57,19 +58,10 @@ export function Shell({ nav, user, children }: Props) {
           ))}
         </nav>
         {user !== undefined && (
-          <div className="-mx-2 mt-auto border-line border-t px-4 pt-3">{user}</div>
+          <div className="-mx-2 mt-auto border-line border-t px-4.5 pt-3 pb-0.5">{user}</div>
         )}
       </header>
       {children}
     </div>
-  );
-}
-
-function Mark() {
-  return (
-    <svg viewBox="0 0 18 18" aria-hidden="true" className="size-4.5">
-      <path d="M9 1.2 16.4 16.4h-4.3L9 9.6 5.9 16.4H1.6z" className="fill-link" />
-      <path d="M6.9 14.2h4.2l1 2.2H5.9z" fill="currentColor" />
-    </svg>
   );
 }

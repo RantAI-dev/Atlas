@@ -30,13 +30,18 @@ otherwise only for a state. Lines separate things, not boxes. It follows the the
 | `PagedTable`, `RowLink` | A list. The first column is the name and opens the thing. `from` hides a column on small screens |
 | `Loaded`, `Facts` | One thing and what is known about it |
 | `Form`, `TextField`, `FormActions` | A form in one column, at most 600 pixels wide |
+| `FormSection` | Fields of a long form that are about one thing, under a line and a heading. Short ones in 2 or 3 `columns` |
+| `Choices` | One of a few things that are worth comparing, each with a note at the end of its line |
+| `Entrance`, `Submit` | What somebody sees who is not signed in: 340 pixels in the middle, the button as wide as the fields |
 | `Button`, `ButtonLink` | `primary` once on a screen, `plain`, `quiet` for a way out, `danger` for what cannot be undone |
 | `ActionButton` | A button that changes something. It is busy meanwhile and sends once |
+| `isIconOnly` on a button | Where the same button is on every screen. Its text is still its name and its tooltip |
+| `Copy` | An id or another text for a machine, with a button that copies it |
 | `Notice`, `ActionError` | Something to know before going on; an action that was refused |
-| `Status` | An icon and a word |
+| `Status` | An icon and a word. In a list, and beside the title through `status` of `Screen` |
 | `Empty` | What will be here, and the way to the first one |
 
-Not there yet: menu, dialog, tabs, toast, choices, upload, chart. Each comes with the slice that shows it first, and
+Not there yet: menu, dialog, tabs, toast, upload, chart. Each comes with the slice that shows it first, and
 gets a line here.
 
 ## Rules
