@@ -23,13 +23,13 @@ Steps 3 and 4 repeat for each slice, one pull request each. Steps 1, 2 and 5 hap
 
 ## Where is this feature?
 
-Ask the scripts. Do not read the spec, the backlog or old threads to find out.
+Ask the scripts. Do not read the spec or old threads to find out.
 
 ```bash
 scripts/spec.sh list             # every spec and its state
 scripts/spec.sh ready <slug>     # the reason it cannot be built yet, if there is one
 scripts/spec.sh trace <slug>     # which examples a test or a flow already names
-scripts/backlog.sh ready         # when the project keeps a backlog
+scripts/board.py                 # how far each spec is, and which slices can start now
 ```
 
 | You see | Do |

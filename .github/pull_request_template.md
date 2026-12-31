@@ -1,6 +1,11 @@
 <!-- Nobody is expected to read the diff. This page is what a person reads instead. Fill every
      section; write "none" rather than deleting one. -->
 
+Slice: <slug> S<n>
+
+<!-- The board is made from the line above, and CI fails without it. For a change that is not a slice of a
+     spec: "Slice: none, <why>". Open the pull request as a draft when the work starts. -->
+
 ## Intent
 
 <!-- What a user or caller can do now that they could not before. Link the plan or ticket.

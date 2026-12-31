@@ -18,7 +18,7 @@ How this fits the rest:
   required field is present, a guardrail blocks a planted case. They are ordinary tests.
 - **Outside the gate.** Cases that call a model are slow and cost money, so they run in a
   scheduled workflow and on any pull request that touches a prompt or the model setting. A score
-  below the line opens a backlog row. The line is a number the owner signed, written in the spec
+  below the line opens a bug. The line is a number the owner signed, written in the spec
   under Limits.
 - **Compare with yesterday, not with a memory.** A score means something only next to the score of
   the version in production on the same cases, run the same day.

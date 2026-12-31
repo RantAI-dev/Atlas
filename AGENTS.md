@@ -52,6 +52,7 @@ Then `scripts/gen-api.sh`: it writes the types the console uses. **The console**
 | One screen's tests | `cd web && bun test <name>` |
 | Does it work when the product runs | `scripts/verify.sh` (drives the flows, keeps evidence in `.evidence/`) |
 | What "done" means for a feature | `scripts/spec.sh list` · `scripts/spec.sh examples <slug>` · `scripts/feature-map.sh list` |
+| How far each spec is, and which slices can start now | `scripts/board.py` |
 | Every feature Atlas will have, in order, and what each needs first | `scripts/product-map.sh list` |
 | What the owner still has to decide | `scripts/product-map.sh decisions` |
 
