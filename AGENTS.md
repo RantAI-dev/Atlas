@@ -2,7 +2,7 @@
 
 A self-hosted platform for virtual machines, AI-agent sandboxes and storage, for companies that run their own
 servers. It starts on one server and grows to many clusters under one console, without Kubernetes. Atlas is its
-own control plane over engines that already exist, such as QEMU/KVM. The foundation is there and no feature yet.
+own control plane over engines that already exist, such as QEMU/KVM. The first feature, *Run a VM*, is being built.
 
 ## Add a feature
 
@@ -47,8 +47,8 @@ Then `scripts/gen-api.sh`: it writes the types the console uses. **The console**
 | Only the parts your change can affect, while iterating | `scripts/check.sh --changed` (budget: 2 minutes) |
 | One feature's tests | `cd rust && ATLAS_ETCD_ENDPOINTS=$(../scripts/dev-etcd.sh) cargo test -p features <name>` |
 | Run the service here | `cd rust && export ATLAS_ETCD_ENDPOINTS=$(../scripts/dev-etcd.sh)`, then `cargo run -p atlasd`. A key for it: `cargo run -p atlasd key admin me` |
-| The console and the service here | `scripts/dev.sh`, or `scripts/dev.sh example` for the example feature |
-| A whole server, with VMs that are real | `scripts/dev-server.sh start`, then `scripts/dev-server.sh atlasd key admin me`. It needs KVM and docker |
+| The console and the service here | `scripts/dev.sh` (it says how to sign in), or `scripts/dev.sh example` for the example feature |
+| A whole server, with VMs that are real | `cd web && bun run build`, `scripts/dev-server.sh start`, then `scripts/dev-server.sh atlasd account admin me <<< "a long password"`. It needs KVM and docker |
 | One screen's tests | `cd web && bun test <name>` |
 | Does it work when the product runs | `scripts/verify.sh` (drives the flows, keeps evidence in `.evidence/`) |
 | What "done" means for a feature | `scripts/spec.sh list` · `scripts/spec.sh examples <slug>` · `scripts/feature-map.sh list` |
@@ -65,7 +65,7 @@ Then `scripts/gen-api.sh`: it writes the types the console uses. **The console**
 - `packaging/` — the accounts, units and rules of a server: what confines a VM.
 - `web/src/` — the console. A folder uses only the ones before it: `contracts/` the typed API, `lib/`, `ui/` every part of
   a screen, `features/<name>/`, `app/` colours, menu and routes. `example/` is the feature to copy, and never shipped.
-- `verify/` — the flows in a browser. Until there is a feature they drive the example.
+- `verify/` — the flows in a browser: Atlas on a whole server with real VMs, and the example.
 - `docs/specs/` — what is to be built, as examples of done. Approved by merging.
 - `docs/features/` — the feature map: where each feature is and what must be true.
 - `docs/plan/v1.md` — what v1 is. `docs/plan/product-map.md` — all its features, in the order of building. The rest of `docs/plan/`: see Traps.
