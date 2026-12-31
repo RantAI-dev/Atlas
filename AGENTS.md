@@ -48,7 +48,7 @@ Then `scripts/gen-api.sh`: it writes the types the console uses. **The console**
 | One feature's tests | `cd rust && ATLAS_ETCD_ENDPOINTS=$(../scripts/dev-etcd.sh) cargo test -p features <name>` |
 | Run the service here | `cd rust && export ATLAS_ETCD_ENDPOINTS=$(../scripts/dev-etcd.sh)`, then `cargo run -p atlasd`. A key for it: `cargo run -p atlasd key admin me` |
 | The console and the service here | `scripts/dev.sh` (it says how to sign in), or `scripts/dev.sh example` for the example feature |
-| A whole server, with VMs that are real | `cd web && bun run build`, `scripts/dev-server.sh start`, then `scripts/dev-server.sh atlasd account admin me <<< "a long password"`. It needs KVM and docker |
+| A whole server, with VMs that are real | `scripts/dev-server.sh start`, then `scripts/dev-server.sh atlasd account admin me <<< "a long password"`. It needs KVM and docker |
 | One screen's tests | `cd web && bun test <name>` |
 | Does it work when the product runs | `scripts/verify.sh` (drives the flows, keeps evidence in `.evidence/`) |
 | What "done" means for a feature | `scripts/spec.sh list` · `scripts/spec.sh examples <slug>` · `scripts/feature-map.sh list` |

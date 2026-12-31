@@ -2,6 +2,8 @@
 Description=Atlas
 Wants=network-online.target
 After=network-online.target
+# Never give up: what it waits for may be away for longer than a few tries.
+StartLimitIntervalSec=0
 
 [Service]
 User=atlas

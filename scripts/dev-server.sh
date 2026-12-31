@@ -2,7 +2,7 @@
 # A server with Atlas on it, in a container: Debian 13 with systemd, QEMU, etcd, and the programs of this
 # checkout, set up with the files in packaging/. VMs in it are real, so this machine needs KVM and docker.
 #
-#   scripts/dev-server.sh start        build, start a new one with an empty store, print its address
+#   scripts/dev-server.sh start        build it and the console, start a new one with an empty store, print its address
 #   scripts/dev-server.sh run <cmd>    run a command on it as root
 #   scripts/dev-server.sh atlasd <…>   run `atlasd <…>` on it as its own account: atlasd key admin me
 #   scripts/dev-server.sh stop         remove it, and its VMs
@@ -40,7 +40,7 @@ fi
 scripts/get-tools.sh >&2
 (cd rust && cargo build --quiet --locked -p atlasd -p agent)
 bin="$(realpath "${CARGO_TARGET_DIR:-rust/target}")/debug"
-mkdir -p web/dist
+(cd web && node_modules/.bin/vite build --logLevel warn) >&2
 docker build --quiet --file packaging/dev-server/Dockerfile --tag atlas-dev-server packaging >/dev/null
 
 # The one of before, and those of worktrees that were deleted.
