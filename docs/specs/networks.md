@@ -418,7 +418,34 @@ None.
 
 ## Slices
 
-Filled in by the `slice` skill. A slice is one path a user can walk from start to finish.
+This spec is built after *Sign in and projects*. S1, S2, S4 and S5 need only S4 of it, because they need more than one
+project, and can go beside the rest.
+
+The trials named under Limits come before S1. The largest risks are then built first: networks on OVN (S1), moving the
+VMs that are on (S2), and the cable that carries Atlas itself (S5). S1 and S2 go out to servers together: a server with
+only S1 would have its old VMs on the simple network and its new ones on OVN.
+
+Some examples are rules for every change: E47, E69, E73, E74, E75, E76, E84, E85, E91 and E92. The slice that names one
+brings the rule and its test, and a later slice that adds something it is about adds that to the test. What *Run a VM*
+says about a VM that poses as another (its E61) holds from S1 on.
+
+Each slice brings its command and its MCP tool, as far as D32 allows them, and records its own changes.
 
 | Slice | What a user can do after it | Examples | Depends on |
 |---|---|---|---|
+| S1 | Make a VM in the network of its project, closed to other projects and to the office | E2 E3 E14 E16 E21 E47 E51 E70 | - |
+| S2 | Update a server whose VMs are on, and lose no network when a part of Atlas fails | E64 E66 E67 E68 E69 | S1 |
+| S3 | Make a private network and put VMs in it | E1 E4 E5 E6 E7 E73 E74 E82 E84 | S2 |
+| S4 | See the cables of the server, and which one is pulled out | E55 E61 E63 | S2 |
+| S5 | Use the cable of Atlas for VMs too, and get the old setting back when it goes wrong | E56 E57 E58 E59 E76 | S4 |
+| S6 | Connect a VLAN of the office and give it to a project | E23 E25 E28 E29 E35 E36 E46 E75 E87 E91 | S3 S5 |
+| S7 | Find VMs by name, also in a network whose way out is closed | E8 E12 E13 E83 | S3 |
+| S8 | Decide what a private network reaches in the office | E15 E17 E18 E19 E20 E22 E65 E80 E81 | S7 |
+| S9 | Delete a network that nobody uses | E9 E10 E11 E92 E93 | S3 |
+| S10 | Add a card to a VM that is on | E37 E40 E41 E45 E49 E71 E72 E85 E86 | S7 |
+| S11 | Move a card to another network, or remove it | E38 E39 E48 | S10 |
+| S12 | Let Atlas give out addresses on a VLAN | E24 E26 E27 E33 E34 E89 | S6 |
+| S13 | Take a company network away from a project, change it, or give it another socket | E30 E31 E32 E60 E62 E78 | S6 S9 |
+| S14 | Choose the address of a card, keep it, and find a VM by it | E42 E43 E44 E50 E77 E88 | S6 S10 |
+| S15 | Limit the speed of a card, and of every card in a project | E52 E53 E54 E90 | S6 S10 |
+| S16 | Polish: the office's network team knows what to change from the page alone | E79 | S8 S11 S12 S13 S14 S15 |
