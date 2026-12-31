@@ -408,7 +408,35 @@ None.
 
 ## Slices
 
-Filled in by the `slice` skill. A slice is one path a user can walk from start to finish.
+This spec is built after S1 to S21 of *Run a VM*. S1 to S3 need only S2 of it and can go beside the rest.
+
+The largest risk comes first. Before S2 is done, somebody disables an account at a real Google Workspace and a real
+Microsoft 365 and writes down what each answers to the question of D13; S12 is built on that answer. S13 does the same
+with a Windows Server.
+
+Some examples are rules for every change: E48, E54, E68, E72, E79 and E80. The slice that names one brings the rule
+and its test, and a later slice that adds something it is about adds that to the test. Until S16, each slice already
+records its own changes, and encrypts its own secrets from S1 on (D33).
+
+Each slice brings its command and its MCP tool, as far as D27 and D34 allow them.
 
 | Slice | What a user can do after it | Examples | Depends on |
 |---|---|---|---|
+| S1 | Set up the sign-in of the company, and somebody of the company gets in | E1 E2 E7 E8 E11 E15 E80 E83 E84 | - |
+| S2 | Do that with Google Workspace and Microsoft 365, and be told what is wrong | E3 E4 E5 E6 | S1 |
+| S3 | Sign in as local administrator with a second factor | E35 E36 E37 | - |
+| S4 | Make a project for a division; its administrator finds it, and nobody else does | E46 E47 E48 E49 E50 E54 E63 E78 | S1 S3 |
+| S5 | Add and invite people to a project, and take them out | E16 E17 E18 E19 E20 E21 E22 E45 E55 E88 | S2 S4 |
+| S6 | Correct a way to sign in, switch it off, remove it | E9 E13 E14 E87 | S5 |
+| S7 | See the quota of a project, change it, and be refused above it | E56 E57 E58 E62 E76 E81 E90 | S6 |
+| S8 | Shut down a VM to make room, and stay on when the quota is lowered | E59 E60 E61 E64 | S7 |
+| S9 | Delete a project that is empty | E51 E52 | S5 |
+| S10 | Make an API key on a screen, and withdraw it | E65 E66 E67 E68 E70 E71 | S7 S9 |
+| S11 | Sign in with `atlas login` | E73 E74 E75 E91 | S5 |
+| S12 | See where one is signed in, and be signed out when the company account is gone | E40 E41 E43 E93 | S11 |
+| S13 | Sign in with Active Directory or LDAP | E10 E12 E29 E30 E31 E32 E33 E34 E39 E72 E86 | S6 S12 |
+| S14 | Give a group of the company a role | E23 E24 E25 E26 E27 E85 | S13 |
+| S15 | Find a person, block them, and help one who lost the phone | E38 E42 E44 E69 E77 E89 | S10 S14 |
+| S16 | See in a project what an Atlas administrator did there | E53 E79 E92 | S8 S15 |
+| S17 | Give a group of Google a role | E28 | S14 |
+| S18 | Polish: setting up a provider needs only what the page says | E82 | S16 S17 |
