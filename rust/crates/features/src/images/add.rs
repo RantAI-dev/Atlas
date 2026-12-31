@@ -25,10 +25,11 @@ pub async fn add_image(
         folder.join(id.to_string()),
         folder.join(format!("{id}.part")),
     );
+    remove_interrupted(folder);
     let (from, to) = (file.to_owned(), copy.clone());
     let copied = tokio::task::spawn_blocking(move || copy_and_check(&from, &to)).await;
-    let bytes = match copied.map_err(|error| error.to_string()).flatten() {
-        Ok(bytes) => bytes,
+    let (bytes, _lock) = match copied.map_err(|error| error.to_string()).flatten() {
+        Ok(copied) => copied,
         Err(why) => return Err(without(&copy, why)),
     };
     if let Err(error) = fs::rename(&copy, &kept) {
@@ -68,17 +69,34 @@ fn without(file: &Path, why: String) -> String {
     }
 }
 
-/// The copy is what is checked, so that nobody changes the file in between.
-fn copy_and_check(from: &Path, to: &Path) -> Result<u64, String> {
+/// Removes the copies that were not finished: Ctrl-C, a crash, a power cut. One that is being made is locked.
+fn remove_interrupted(folder: &Path) {
+    let files = fs::read_dir(folder).into_iter().flatten().flatten();
+    for file in files.map(|file| file.path()) {
+        let is_part = file
+            .extension()
+            .is_some_and(|extension| extension == "part");
+        if is_part && File::open(&file).is_ok_and(|part| part.try_lock().is_ok()) {
+            // What cannot be removed now is tried again by the next image.
+            fs::remove_file(&file).ok();
+        }
+    }
+}
+
+/// The copy is what is checked, so that nobody changes the file in between. It stays locked as long as the file
+/// that is given back is open.
+fn copy_and_check(from: &Path, to: &Path) -> Result<(u64, File), String> {
     let explain = |path: &Path, error: io::Error| format!("{}: {error}", path.display());
     let mut source = File::open(from).map_err(|error| explain(from, error))?;
     let mut copy = File::options()
         .create_new(true)
+        .read(true)
         .write(true)
         .open(to)
         .map_err(|error| explain(to, error))?;
+    copy.lock().map_err(|error| explain(to, error))?;
     io::copy(&mut source, &mut copy).map_err(|error| explain(to, error))?;
     copy.sync_all().map_err(|error| explain(to, error))?;
-    let mut copy = File::open(to).map_err(|error| explain(to, error))?;
-    disk_size(&mut copy).map_err(|why| format!("{}: {why}", from.display()))
+    let size = disk_size(&copy).map_err(|why| format!("{}: {why}", from.display()))?;
+    Ok((size, copy))
 }

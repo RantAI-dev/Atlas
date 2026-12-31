@@ -17,6 +17,7 @@ use std::error::Error;
 use std::io::Write as _;
 use std::path::Path;
 use std::process::ExitCode;
+use std::time::Duration;
 
 use platform::{
     AppState, Clock, Role, Secret, Store, add_account, built_in_project, issue_api_key,
@@ -25,10 +26,15 @@ use serde::Deserialize as _;
 use serde::de::IntoDeserializer as _;
 use serde::de::value::Error as BadValue;
 use tokio::signal::unix::{SignalKind, signal};
+use tokio::sync::oneshot;
 
 use crate::agent_socket::Listener;
 use crate::config::Config;
 use crate::console::Console;
+
+/// Requests have this long to end when atlasd stops. Without a limit, one that somebody never finishes sending
+/// keeps Atlas away.
+const LAST_REQUESTS: Duration = Duration::from_secs(5);
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -92,17 +98,26 @@ async fn serve(config: Config) -> Result<(), Box<dyn Error>> {
     let agent = Listener::bind(&config.agent_socket, &config.agent_account)?;
     tracing::info!(listen = %listener.local_addr()?, "serving");
     let agent = agent_socket::serve(state.clone(), agent);
+    let (stop, stopping) = oneshot::channel();
     let requests =
         axum::serve(listener, app::router(state, console)).with_graceful_shutdown(async move {
             tokio::select! {
                 _ = terminate.recv() => {}
                 _ = interrupt.recv() => {}
             }
+            stop.send(()).ok();
         });
+    let too_long = async {
+        if stopping.await.is_err() {
+            std::future::pending::<()>().await;
+        }
+        tokio::time::sleep(LAST_REQUESTS).await;
+    };
     // The agent is always connected, so nobody waits for it at the end.
     tokio::select! {
         ended = requests => ended?,
         ended = agent => ended?,
+        () = too_long => tracing::warn!("stopped before every request was answered"),
     }
     tracing::info!("stopped");
     Ok(())

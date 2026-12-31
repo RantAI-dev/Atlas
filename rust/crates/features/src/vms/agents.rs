@@ -8,7 +8,7 @@ use agent_protocol::agents_server::{Agents, AgentsServer};
 use agent_protocol::{
     DesiredState, DesiredVm, ObservedState, ObservedVm, ReportReply, VmState, WatchRequest,
 };
-use futures_util::{Stream, stream};
+use futures_util::{Stream, StreamExt as _, TryStreamExt as _, stream};
 use platform::{ApiResult, AppError, AppState, Changes, transact};
 use tonic::{Request, Response, Status};
 use uuid::Uuid;
@@ -27,6 +27,9 @@ pub(super) struct Desk {
 
 /// The agent gets everything again after this time, also when nothing changed.
 const AT_LATEST: Duration = Duration::from_secs(30);
+
+/// So many VMs are written to the store at the same time.
+const AT_ONCE: usize = 16;
 
 #[tonic::async_trait]
 impl Agents for Desk {
@@ -113,26 +116,34 @@ fn desired(vm: Vm) -> DesiredVm {
 /// Stores what the agent saw where it differs from what is known, and that it reported.
 async fn keep(state: &AppState, seen: &[ObservedVm]) -> ApiResult<()> {
     let seen: HashMap<Uuid, (u64, Observed)> = seen.iter().filter_map(observed).collect();
-    for vm in state.store.every::<Vm>().await? {
+    let vms = state.store.every::<Vm>().await?;
+    let changed = vms.into_iter().filter_map(|vm| {
         // About an earlier generation it says nothing that still matters.
-        let news = seen.get(&vm.id).filter(|(of, _)| *of == vm.generation);
-        let Some((generation, now)) = news.filter(|(_, now)| vm.observed != Some(*now)) else {
-            continue;
-        };
-        transact!(state.store, async |tx| {
-            let mut vm = tx.get::<Vm>(vm.project, vm.id).await?;
-            if vm.generation == *generation {
-                vm.observed = Some(*now);
-                tx.update(&vm).await?;
-            }
-            Ok(())
-        })?;
-        tracing::info!(vm = %vm.id, state = ?now, "a VM changed");
-    }
+        let (_, now) = seen.get(&vm.id).filter(|(of, _)| *of == vm.generation)?;
+        (vm.observed != Some(*now)).then(|| keep_one(state, vm, *now))
+    });
+    // After a restart of the server all of them change at once, and the agent does not wait long.
+    stream::iter(changed)
+        .buffer_unordered(AT_ONCE)
+        .try_collect::<()>()
+        .await?;
     let last = LastReport {
         at: state.clock.now(),
     };
     transact!(state.store, async |tx| { tx.put_cluster(&last) })
+}
+
+async fn keep_one(state: &AppState, of: Vm, now: Observed) -> ApiResult<()> {
+    transact!(state.store, async |tx| {
+        let mut vm = tx.get::<Vm>(of.project, of.id).await?;
+        if vm.generation == of.generation {
+            vm.observed = Some(now);
+            tx.update(&vm).await?;
+        }
+        Ok(())
+    })?;
+    tracing::info!(vm = %of.id, state = ?now, "a VM changed");
+    Ok(())
 }
 
 /// Whether what is stored about the VMs is still what is there.

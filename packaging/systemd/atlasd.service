@@ -9,6 +9,8 @@ EnvironmentFile=/etc/atlas/atlasd.env
 ExecStart=/usr/bin/atlasd
 Restart=always
 RestartSec=1
+# atlasd itself gives the last requests 5 seconds.
+TimeoutStopSec=10
 RuntimeDirectory=atlas
 UMask=0027
 ProtectSystem=strict

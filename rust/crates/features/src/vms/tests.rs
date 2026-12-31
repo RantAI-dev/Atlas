@@ -194,6 +194,20 @@ async fn an_image_of_another_project_is_no_image() {
 }
 
 #[tokio::test]
+async fn every_vm_of_a_large_report_is_kept() {
+    let atlas = Atlas::new().await;
+    let mut ids = Vec::new();
+    for number in 0..40 {
+        ids.push(atlas.create(&format!("web-{number}")).await);
+    }
+    let vms: Vec<_> = ids.iter().map(|id| (&**id, 1, VmState::Running)).collect();
+    atlas.report(&vms).await;
+    for id in &ids {
+        assert_eq!(atlas.state(id).await, "running");
+    }
+}
+
+#[tokio::test]
 async fn the_state_is_what_the_agent_reports_for_as_long_as_it_reports() {
     let atlas = Atlas::new().await;
     let id = atlas.create("web-01").await;
