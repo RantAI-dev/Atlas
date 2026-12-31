@@ -1,6 +1,6 @@
 # ADR-0004: Agent-initiated gRPC host protocol and a narrow privileged executor
 
-- Status: accepted
+- Status: accepted. For VMs on one server, changed by ADR-0025
 - Date: 2026-12-11
 - Deciders: owner
 

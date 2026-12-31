@@ -17,7 +17,7 @@ the CubeSandbox engine behind the same interface.
 
 We build and ship one pinned QEMU version, from a release branch that still gets fixes, in our own path. The
 distribution's QEMU is not used: Debian 13 has the 10.0 branch and Ubuntu 26.04 has 10.2, and Ubuntu may move to
-newer ones within the release. The exact version is chosen when the first slice is built, and recorded here.
+newer ones within the release. The version is in [ADR-0025](0025-how-a-vm-runs.md).
 
 ## Why not libvirt
 
